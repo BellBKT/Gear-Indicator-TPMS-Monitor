@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" width="960" height="440">
+  <rect width="960" height="440" rx="14" fill="#06080c"/>
+  <!-- Left: Android Head Unit 1024x600 Landscape -->
+  <text x="320" y="28" fill="#8892a4" font-family="sans-serif" font-size="13" font-weight="700" text-anchor="middle">Android Head Unit / Tablet (Left Rail + Zero-Scroll Live Cockpit)</text>
+  <rect x="24" y="42" width="590" height="372" rx="16" fill="#0b0e14" stroke="#283040" stroke-width="2"/>
+  <!-- Top Bar -->
+  <rect x="26" y="44" width="586" height="34" rx="14" fill="#10141c"/>
+  <text x="44" y="65" fill="#f2f4f8" font-family="monospace" font-size="12" font-weight="800">GEAR·TPMS</text>
+  <rect x="132" y="52" width="58" height="18" rx="5" fill="#2e2400" stroke="#ffb400" stroke-width="1"/>
+  <text x="161" y="64" fill="#ffb400" font-family="monospace" font-size="10" font-weight="800" text-anchor="middle">GEAR 3</text>
+  <rect x="520" y="52" width="76" height="18" rx="9" fill="#0c2616" stroke="#22e564" stroke-width="1"/>
+  <text x="558" y="64" fill="#22e564" font-family="sans-serif" font-size="10" font-weight="700" text-anchor="middle">● Connected</text>
+  <!-- Left Rail -->
+  <rect x="26" y="78" width="56" height="334" fill="#0d1018"/>
+  <rect x="32" y="90" width="44" height="38" rx="8" fill="#2b2004"/>
+  <text x="54" y="113" fill="#ffb400" font-family="sans-serif" font-size="10" font-weight="700" text-anchor="middle">LIVE</text>
+  <text x="54" y="156" fill="#8892a4" font-family="sans-serif" font-size="10" text-anchor="middle">LEARN</text>
+  <text x="54" y="198" fill="#8892a4" font-family="sans-serif" font-size="10" text-anchor="middle">TPMS</text>
+  <text x="54" y="240" fill="#8892a4" font-family="sans-serif" font-size="10" text-anchor="middle">SET</text>
+  <text x="54" y="282" fill="#8892a4" font-family="sans-serif" font-size="10" text-anchor="middle">SYS</text>
+  <!-- Live Stage -->
+  <rect x="92" y="88" width="510" height="232" rx="12" fill="#121620" stroke="#232938" stroke-width="1"/>
+  <text x="230" y="245" fill="#ffb400" font-family="sans-serif" font-size="136" font-weight="900" font-style="italic" text-anchor="middle">3</text>
+  <!-- Sleek H-Pattern on Car Screen -->
+  <g transform="translate(350,115)">
+    <path d="M40 24V136M105 24V136M170 24V136M40 80H170" stroke="#252c3b" stroke-width="5" stroke-linecap="round" fill="none"/>
+    <path d="M105 80V24" stroke="#ffb400" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+    <circle cx="40" cy="24" r="15" fill="#0e1118" stroke="#ffb400" stroke-width="2"/><text x="40" y="29" fill="#ffb400" font-family="monospace" font-size="13" font-weight="800" text-anchor="middle">1</text>
+    <circle cx="40" cy="136" r="15" fill="#0e1118" stroke="#ffb400" stroke-width="2"/><text x="40" y="141" fill="#ffb400" font-family="monospace" font-size="13" font-weight="800" text-anchor="middle">2</text>
+    <circle cx="105" cy="24" r="16" fill="#ffb400" fill-opacity="0.28" stroke="#ffb400" stroke-width="2.5"/><text x="105" y="29" fill="#fff" font-family="monospace" font-size="14" font-weight="800" text-anchor="middle">3</text>
+    <circle cx="105" cy="80" r="15" fill="#0e1118" stroke="#22e564" stroke-width="2"/><text x="105" y="85" fill="#22e564" font-family="monospace" font-size="13" font-weight="800" text-anchor="middle">N</text>
+    <circle cx="105" cy="136" r="15" fill="#0e1118" stroke="#ffb400" stroke-width="2"/><text x="105" y="141" fill="#ffb400" font-family="monospace" font-size="13" font-weight="800" text-anchor="middle">4</text>
+    <circle cx="170" cy="24" r="15" fill="#0e1118" stroke="#ffb400" stroke-width="2"/><text x="170" y="29" fill="#ffb400" font-family="monospace" font-size="13" font-weight="800" text-anchor="middle">5</text>
+    <circle cx="170" cy="136" r="15" fill="#0e1118" stroke="#00e0ff" stroke-width="2"/><text x="170" y="141" fill="#00e0ff" font-family="monospace" font-size="13" font-weight="800" text-anchor="middle">R</text>
+  </g>
+  <!-- Bottom 4 Tires -->
+  <g transform="translate(92,330)">
+    <rect x="0" y="0" width="120" height="72" rx="9" fill="#121620" stroke="#232938"/><rect x="0" y="0" width="120" height="3" rx="2" fill="#22e564"/>
+    <text x="10" y="20" fill="#8892a4" font-family="monospace" font-size="10">FL</text><text x="10" y="48" fill="#f2f4f8" font-family="monospace" font-size="22" font-weight="800">34.1</text>
+    <rect x="130" y="0" width="120" height="72" rx="9" fill="#221c08" stroke="#232938"/><rect x="130" y="0" width="120" height="3" rx="2" fill="#ffd43b"/>
+    <text x="140" y="20" fill="#ffd43b" font-family="monospace" font-size="10">FR Check</text><text x="140" y="48" fill="#f2f4f8" font-family="monospace" font-size="22" font-weight="800">30.5</text>
+    <rect x="260" y="0" width="120" height="72" rx="9" fill="#121620" stroke="#232938"/><rect x="260" y="0" width="120" height="3" rx="2" fill="#22e564"/>
+    <text x="270" y="20" fill="#8892a4" font-family="monospace" font-size="10">RL</text><text x="270" y="48" fill="#f2f4f8" font-family="monospace" font-size="22" font-weight="800">33.6</text>
+    <rect x="390" y="0" width="120" height="72" rx="9" fill="#2c0c10" stroke="#232938"/><rect x="390" y="0" width="120" height="3" rx="2" fill="#ff4757"/>
+    <text x="400" y="20" fill="#ff4757" font-family="monospace" font-size="10">RR Low</text><text x="400" y="48" fill="#f2f4f8" font-family="monospace" font-size="22" font-weight="800">27.6</text>
+  </g>
+
+  <!-- Right: Mobile Phone Portrait (Zero-Scroll Gear Learn + Bottom Nav) -->
+  <text x="795" y="28" fill="#8892a4" font-family="sans-serif" font-size="13" font-weight="700" text-anchor="middle">Mobile PWA (Zero-Scroll Learn)</text>
+  <rect x="670" y="42" width="250" height="372" rx="26" fill="#0b0e14" stroke="#283040" stroke-width="2"/>
+  <rect x="682" y="58" width="226" height="290" rx="12" fill="#121620" stroke="#232938"/>
+  <!-- Mini H-pattern -->
+  <g transform="translate(705,72) scale(0.85)">
+    <path d="M40 24V136M105 24V136M170 24V136M40 80H170" stroke="#252c3b" stroke-width="5" stroke-linecap="round" fill="none"/>
+    <path d="M105 80V24" stroke="#ffb400" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+    <circle cx="40" cy="24" r="15" fill="#0e1118" stroke="#ffb400" stroke-width="2"/><text x="40" y="29" fill="#ffb400" font-family="monospace" font-size="13" font-weight="800" text-anchor="middle">1</text>
+    <circle cx="40" cy="136" r="15" fill="#0e1118" stroke="#ffb400" stroke-width="2"/><text x="40" y="141" fill="#ffb400" font-family="monospace" font-size="13" font-weight="800" text-anchor="middle">2</text>
+    <circle cx="105" cy="24" r="16" fill="#ffb400" fill-opacity="0.28" stroke="#ffb400" stroke-width="2.5"/><text x="105" y="29" fill="#fff" font-family="monospace" font-size="14" font-weight="800" text-anchor="middle">3</text>
+    <circle cx="105" cy="80" r="15" fill="#0e1118" stroke="#22e564" stroke-width="2"/><text x="105" y="85" fill="#22e564" font-family="monospace" font-size="13" font-weight="800" text-anchor="middle">N</text>
+    <circle cx="105" cy="136" r="15" fill="#0e1118" stroke="#ffb400" stroke-width="2"/><text x="105" y="141" fill="#ffb400" font-family="monospace" font-size="13" font-weight="800" text-anchor="middle">4</text>
+    <circle cx="170" cy="24" r="15" fill="#0e1118" stroke="#ff4757" stroke-dasharray="3 2" stroke-width="2"/><text x="170" y="29" fill="#ff4757" font-family="monospace" font-size="13" font-weight="800" text-anchor="middle">5</text>
+    <circle cx="170" cy="136" r="15" fill="#0e1118" stroke="#ff4757" stroke-dasharray="3 2" stroke-width="2"/><text x="170" y="141" fill="#ff4757" font-family="monospace" font-size="13" font-weight="800" text-anchor="middle">R</text>
+  </g>
+  <!-- Inline Quick Learn Bar -->
+  <line x1="694" y1="224" x2="896" y2="224" stroke="#252c3b"/>
+  <rect x="694" y="236" width="34" height="34" rx="8" fill="#2b2004" stroke="#ffb400"/>
+  <text x="711" y="260" fill="#ffb400" font-family="monospace" font-size="19" font-weight="900" text-anchor="middle">3</text>
+  <text x="738" y="250" fill="#f2f4f8" font-family="sans-serif" font-size="12" font-weight="700">Gear 3 · 5/10 runs</text>
+  <text x="738" y="266" fill="#8892a4" font-family="monospace" font-size="10">H0 1330 · H1 1480 · H2 1260</text>
+  <rect x="694" y="284" width="146" height="38" rx="9" fill="#ffb400"/>
+  <text x="767" y="307" fill="#140e00" font-family="sans-serif" font-size="12.5" font-weight="800" text-anchor="middle">Learn Gear 3 · 10s</text>
+  <rect x="848" y="284" width="48" height="38" rx="9" fill="#1b2130" stroke="#2f384d"/>
+  <text x="872" y="307" fill="#f2f4f8" font-family="sans-serif" font-size="11" font-weight="700" text-anchor="middle">Lock</text>
+  <!-- Bottom Nav Bar -->
+  <rect x="672" y="360" width="246" height="52" rx="18" fill="#0d1018"/>
+  <g font-family="sans-serif" font-size="10" text-anchor="middle">
+    <text x="702" y="390" fill="#8892a4">Live</text>
+    <text x="748" y="390" fill="#ffb400" font-weight="700">Learn</text>
+    <text x="795" y="390" fill="#8892a4">TPMS</text>
+    <text x="842" y="390" fill="#8892a4">Set</text>
+    <text x="888" y="390" fill="#8892a4">Sys</text>
+  </g>
+</svg>

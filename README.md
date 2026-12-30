@@ -1,138 +1,127 @@
-## Project Preview
-Gear Indicator + TPMS Monitor
+# Gear Indicator + TPMS Monitor (`v2.0-ota`)
 
-อุปกรณ์นี้แสดงเกียร์ที่เข้าอยู่ (N, 1–5, R) และแรงดันลมยางทั้ง 4 ล้อบนจอเดียว ส่วนไฟ WS2812B 7 ดวงแสดงเกียร์ซ้ำเป็นตัวเลขด้วยแสง ความสว่างไฟปรับอัตโนมัติตาม LDR (มืด ≈ 10%, สว่างจัด = เต็ม)
-หน้าจอ 480×320 แนวนอน
+ระบบแสดงตำแหน่งเกียร์รถยนต์แบบ **Hall Sensor 3 ตัว (N, 1–5, R)** รวมกับระบบตรวจวัดแรงดันลมยาง **BLE TPMS 4 ล้อ** บน **ESP32** พร้อมจอสี **ILI9488 3.5" (480×320 · LVGL 9.1+)**, ไฟ **WS2812B 7 ดวงปรับแสงอัตโนมัติตาม LDR**, **Web App (PWA)** รองรับ **มือถือ / แท็บเล็ต / จอแอนดรอยด์ติดรถ** และ **Local Web OTA** อัปเดตเฟิร์มแวร์ผ่าน WiFi โดยไม่ต้องต่อเน็ต
 
-![Gear-Indicator-TPMS-Monitor
-](images/0.jpg)
+---
 
-![Gear-Indicator-TPMS-Monitor
-](images/1.png)
+## ✨ มีอะไรใหม่ใน v2.0-ota
 
-![Gear-Indicator-TPMS-Monitor
-](images/2.png)
+- **Web App โฉมใหม่ (PWA):** รองรับ Add to Home Screen เปิดเต็มจอไม่มีแถบ URL, เมนู Bottom Bar บนมือถือ / Left Rail บนจอแอนดรอยด์ติดรถ (1024×600 Zero-Scroll), เส้น H-Pattern บางคมเรืองแสง, รวมปุ่มเก็บเกียร์ไว้ใต้แผนผัง H (ไม่ต้องเลื่อนจอบนมือถือ), โหมดหรี่แสงกลางคืน (Night Dimmer), เสียงเตือน Web Audio และปุ่มสำรอง/กู้คืนค่าเกียร์ JSON
+- **WiFi เสถียรขึ้นมาก:** เปลี่ยน BLE เป็น **NimBLE-Arduino** (Passive Scan) ลดการแย่งคลื่น 2.4GHz, ปิด WiFi Modem Sleep, ลด TX Power เป็น `15 dBm` กันไฟกระชาก, เพิ่ม Captive Portal DNS + `http://geartpms.local`
+- **Local Web OTA + GitHub Releases `.bin`:** ขนาดเฟิร์มแวร์ลดเหลือ ~1.68 MB (85% ของช่อง OTA 1.96 MB) พร้อม GitHub Actions สร้างไฟล์ `.bin` ลงหน้า Releases อัตโนมัติ
+- **จอ LVGL ปรับปรุงใหม่:** ใช้พื้นหลังลายคาร์บอนแบบ Tile 512 ไบต์ (ลดจาก 307 KB), การ์ดยางย้อมสีพื้นหลังแดง/เหลืองเมื่อลมยางผิดปกติ, แสดงป้ายสถานะ WiFi บนจอหลัก และซ่อนค่า Hall อัตโนมัติเมื่อล็อกการเรียนรู้แล้ว
+- **ความเสถียรระยะยาว:** ป้องกัน Race Condition ระหว่าง BLE กับ loop หลัก, เก็บ Heartbeat ใน RTC RAM ลดรอบเขียน Flash/NVS, คุมคาบอ่าน Hall คงที่ 100 Hz และปรับกฎทางผ่าน N ให้สับเกียร์เร็วไม่หน่วง
 
-![Gear-Indicator-TPMS-Monitor
-](images/3.png)
+---
 
-![Gear-Indicator-TPMS-Monitor
-](images/4.png)
+## 🖥️ ตัวอย่างการแสดงผล
 
-![Gear-Indicator-TPMS-Monitor
-](images/5.png)
+### หน้าจอแสดงผลบน ESP32 (ILI9488 480×320 · LVGL 9)
+![TFT Display Preview](docs/images/tft-display.svg)
 
-![Gear-Indicator-TPMS-Monitor
-](images/6.png)
+### Web App Console (จอแอนดรอยด์ติดรถ · แท็บเล็ต · มือถือ)
+![Web App UI Preview](docs/images/web-ui-preview.svg)
 
-## ✨ คุณสมบัติ
+---
 
-- ตรวจจับเกียร์ด้วยฮอลล์เซนเซอร์แอนะล็อก 3 ตัว (GPIO 34 / 35 / 32) เรียนรู้ตำแหน่งเกียร์ได้เอง ไม่ต้องตั้งค่าตายตัว
-- ไฟ WS2812B 7 ดวง (GPIO 13) แสดงเกียร์เป็นตัวเลขแบบ 7  segment ปรับความสว่างอัตโนมัติด้วย LDR (GPIO 26)
-- มอนิเตอร์แรงดันลมยางแบบ BLE TPMS 4 ล้อ แสดงเป็น PSI หรือ BAR มีเตือนแรงดันต่ำ / สูง
-- จอ ILI9488 3.5" 480×320 ใช้ LVGL 9 + TFT_eSPI
-- ปุ่ม 3 ปุ่ม: MENU / NEXT / OK
-- โหมด DEMO / REAL สลับได้ขณะทำงาน
-- **เว็บ UI ผ่าน WiFi** สำหรับเรียนรู้เกียร์ ตั้งค่า TPMS และดูเกียร์สด (รายละเอียดด้านล่าง)
+## 🔄 โครงสร้างการทำงานของระบบ
 
-## 🧰 อุปกรณ์ที่ใช้
+```mermaid
+flowchart LR
+  Hall["3x Hall Sensors<br/>(GPIO 34/35/32)"] --> ESP["ESP32<br/>Gear + TPMS + LVGL"]
+  BLE["4x BLE TPMS Sensors"] -.->|"NimBLE Passive Scan"| ESP
+  LDR["LDR Light Sensor<br/>(GPIO 26)"] --> ESP
+  BTN["3x Buttons<br/>MENU / NEXT / OK"] --> ESP
+  ESP --> TFT["ILI9488 3.5&quot; TFT<br/>480x320 LVGL 9"]
+  ESP --> LED["WS2812B 7-LED<br/>(GPIO 13)"]
+  ESP <-->|"WiFi AP 192.168.50.1<br/>PWA + Web OTA"| Client["Phone / Tablet /<br/>Android Head Unit"]
+```
 
-| อุปกรณ์ | หมายเหตุ |
-|---|---|
-| ESP32 (ESP32 Dev Module, คลาสสิก) | ต้องมี BLE |
-| จอ TFT ILI9488 3.5" 480×320 | ต่อ SPI ตาม `User_Setup.h` |
-| ฮอลล์เซนเซอร์แอนะล็อก ×3 | GPIO 34, 35, 32 |
-| WS2812B ×7 | GPIO 13 |
-| LDR | GPIO 26 (ADC2) |
-| ปุ่มกด ×3 | MENU / NEXT / OK |
-| เซนเซอร์ TPMS แบบ BLE ×4 | จับคู่ผ่านเมนูหรือเว็บ |
+---
 
-ดูแผนผังการต่อสายละเอียดทุกเส้นได้ที่ `Gear TPMS Wiring.html` (เปิดในเบราว์เซอร์) และคู่มือการติดตั้ง PDF
+## 🔌 การต่อวงจร (Wiring Diagram)
 
-## 🛠 การติดตั้งโค้ด (Arduino IDE)
+![Wiring Diagram](docs/images/wiring-diagram.svg)
 
-1. ติดตั้งบอร์ด **esp32 by Espressif** (ทดสอบกับ core 3.3.x)
-2. ติดตั้งไลบรารี **LVGL 9** และ **TFT_eSPI**
-3. คัดลอก `lv_conf.h` ไปไว้ข้างโฟลเดอร์ไลบรารี LVGL ตามปกติ และตั้งค่า `User_Setup.h` ของ TFT_eSPI ให้ตรงกับจอ ILI9488 และขาที่ต่อ
-4. เปิด `gear_tpms_lvgl.ino` โดยให้ไฟล์ `web_ui.h`, `bg_img.c`, `car_img_1.c` อยู่โฟลเดอร์เดียวกัน
-5. ตั้งค่าบอร์ด: **ESP32 Dev Module**, Partition Scheme **Huge APP (3MB No OTA)**
-6. อัปโหลดลงบอร์ด
+| อุปกรณ์ | ขาบนโมดูล | ขา ESP32 | หมายเหตุ |
+| :--- | :--- | :--- | :--- |
+| **ILI9488 3.5" SPI TFT** | MOSI / SCLK / CS / DC / RST | `23` / `18` / `5` / `2` / `4` | MISO ไม่ต้องต่อ (`-1`), SPI 27 MHz ตาม `User_Setup.h` |
+| **Hall Sensor (3 ตัว)** | H0 (บน) / H1 (กลาง) / H2 (ล่าง) | `34` / `35` / `32` | ใช้ขา ADC1 (อ่านได้แม้เปิด WiFi) |
+| **WS2812B (7 ดวง)** | DIN | `13` | แนะนำต่อตัวต้านทาน 330Ω อนุกรมที่ขา DIN |
+| **LDR Light Sensor** | AO (หรือ DO) | `26` | ปรับความสว่างไฟ WS2812B อัตโนมัติ (ค้างค่าตอนเปิด WiFi) |
+| **ปุ่มกด 3 ตัว** | MENU / NEXT / OK | `27` / `25` / `33` | ต่อระหว่างขา GPIO กับ GND (ใช้ Pull-up ในตัว) |
+| **วัดไฟ 5V (ไม่บังคับ)** | Voltage Divider 10k+10k | `36` หรือ `39` | ตั้งค่า `VSENSE_PIN` ในโค้ด (`-1` = ปิด) |
 
-> หมายเหตุ: `web_ui.h` สร้างจากหน้าเว็บ HTML ถ้าแก้หน้าเว็บ ต้องสร้างไฟล์นี้ใหม่
+ดูแผนผังการต่อสายแบบละเอียดเพิ่มเติมได้ที่ `Gear TPMS Wiring.html` และ `คู่มือการติดตั้งและการต่อระบบ Gear Indicator + TPMS Monitor.pdf`
 
-## 🎮 การใช้งานเบื้องต้น
+---
 
-- ใช้ปุ่ม **MENU** เปิดเมนู, **NEXT** เลื่อน, **OK** เลือก
-- เมนูมีหน้าตั้งค่าหน่วยความดัน PSI/BAR, โหมด DEMO/REAL, WiFi เปิด/ปิด
-- รายละเอียดทั้งหมดอยู่ใน `คู่มือการใช้งาน Gear Indicator + TPMS Monitor.pdf`
+## 🛠 การติดตั้งและอัปโหลด (Arduino IDE)
 
-## 🌐 เว็บ UI ผ่าน WiFi
+1. ติดตั้งบอร์ด **esp32 by Espressif Systems** (รองรับ Core 2.x และ 3.x)
+2. ติดตั้งไลบรารีจาก Library Manager:
+   - `lvgl` (เวอร์ชัน 9.1 ขึ้นไป)
+   - `TFT_eSPI` (by Bodmer)
+   - `Adafruit NeoPixel`
+   - `NimBLE-Arduino` (เวอร์ชัน 2.x)
+3. คัดลอกไฟล์ตั้งค่า:
+   - วาง `lv_conf.h` ไว้ใน `Documents/Arduino/libraries/lv_conf.h` (ข้างๆ โฟลเดอร์ `lvgl`)
+   - วาง `User_Setup.h` ทับใน `Documents/Arduino/libraries/TFT_eSPI/User_Setup.h`
+4. ตั้งค่าใน Arduino IDE:
+   - **Board:** `ESP32 Dev Module`
+   - **Partition Scheme:** `Minimal SPIFFS (1.9MB APP with OTA/190KB SPIFFS)`
+5. เปิด `gear_tpms_lvgl/gear_tpms_lvgl.ino` แล้วอัปโหลดผ่าน USB (ครั้งแรกเพื่อแบ่ง Partition OTA)
 
-บอร์ดสร้าง WiFi เอง (soft-AP) ไม่ต้องมีอินเทอร์เน็ตหรือเราเตอร์
+---
+
+## 🌐 เว็บ UI ผ่าน WiFi & อัปเดตเฟิร์มแวร์ผ่าน OTA
 
 | รายการ | ค่า |
-|---|---|
-| ชื่อ WiFi | `GearTPMS` |
-| รหัสผ่าน | `12345678` |
-| ที่อยู่ | http://192.168.4.1 |
+| :--- | :--- |
+| **ชื่อ WiFi** | `GearTPMS` |
+| **รหัสผ่าน** | `12345678` *(เปลี่ยนได้ใน `WIFI_PASS`)* |
+| **ที่อยู่ Web App** | `http://192.168.50.1` หรือ `http://geartpms.local` |
 
-เปิดโดยเลือก **WiFi: ON** ในเมนูของจอ (หรือพิมพ์ `wifi on` ทาง Serial) จากนั้นเชื่อมมือถือ/แท็บเล็ตแล้วเปิดที่อยู่ด้านบน
+### อัปเดตเฟิร์มแวร์ในรถไม่ต้องต่อเน็ต (Local Web OTA)
+1. ดาวน์โหลดไฟล์ `gear_tpms_lvgl-ota.bin` จากหน้า **[Releases](../../releases)** ลงมือถือ
+2. เปิด WiFi บนบอร์ด (`MENU → WiFi`) แล้วเชื่อม WiFi **`GearTPMS`**
+3. เปิดหน้าเว็บ → แท็บ **ระบบ** → เลือกไฟล์ `.bin` → กด **อัปเดตเฟิร์มแวร์** (ค่าเกียร์และ TPMS ที่ตั้งไว้ไม่หาย)
 
-หน้าเว็บมี 5 แท็บ:
+### สำรอง & กู้คืนค่าเกียร์ (Backup / Restore)
+- ในแท็บ **ระบบ** กด **สำรอง JSON** (`geartpms-log.json`) เก็บไว้ได้ และกด **กู้คืนค่าเกียร์** เพื่อนำค่าทั้ง 7 เกียร์กลับเข้าบอร์ดใหม่ได้ในคลิกเดียว
 
-1. **เรียนรู้เกียร์** – แผนผังเกียร์ H พร้อมตำแหน่งคันตามค่าฮอลล์สด กดเลือกเกียร์แล้วเก็บค่า
-   - เก็บได้หลายรอบต่อเกียร์ (รอบละ 5/10/20 วินาที สูงสุด 10 รอบ) ขณะขับจริง
-   - ค่ากลางใช้มัธยฐานของทุกรอบ ข้อมูลทุกรอบยังเก็บไว้ ดูและลบรายรอบได้
-   - เรียนรู้ซ้ำได้ทุกลำดับ เช่น N→1, N→R, 5→2
-   - มีตารางค่าที่เรียนรู้ และตาราง "ความเสี่ยงสับสน" ของคู่เกียร์ที่ช่วงค่าใกล้กัน
-   - ปุ่มล็อกการเรียนรู้ กันกดลบหรือเรียนรู้ทับโดยไม่ตั้งใจ
-2. **โชว์เกียร์** – หน้าแสดงผลแบบเต็มจอ แผนผัง H ตัวเลขเกียร์ใหญ่ และแรงดันยาง 4 ล้อ ใช้แท็บเล็ตเป็นจอเกียร์เสริมได้ มีปุ่มคงหน้าจอไว้
-3. **เชื่อมต่อ TPMS** – จับคู่เซนเซอร์ยางทีละล้อ
-4. **ตั้งค่า TPMS** – เกณฑ์เตือนแรงดันต่ำ / เตือน / สูง, หน่วย PSI/BAR, โหมด DEMO/REAL
-5. **ระบบ** – สถานะ WiFi, หน่วยความจำ, เวอร์ชันเฟิร์มแวร์, ปุ่มปิด WiFi
+---
 
-ข้อควรรู้:
+## 📂 โครงสร้างไฟล์ในโปรเจกต์
 
-- WiFi ปิดเองหลังไม่มีการใช้งาน 15 นาที (หน้า "โชว์เกียร์" จะส่งสัญญาณกันปิดเอง)
-- ขณะ WiFi เปิด ไฟ LED จะค้างความสว่างไว้ (ADC2 ที่ใช้อ่าน LDR ใช้ร่วมกับ WiFi ไม่ได้)
-- มือถือที่เชื่อม WiFi ของบอร์ดจะไม่มีอินเทอร์เน็ตใช้
-- ควรเรียนรู้เกียร์ขณะจ่ายไฟด้วยแหล่งจ่ายจริงในรถ เพราะค่าฮอลล์อาจเปลี่ยนตามแรงดันไฟ
-- ควรเปลี่ยนรหัสผ่าน WiFi ใน `gear_tpms_lvgl.ino` (`WIFI_PASS`) ก่อนใช้งานจริง
+| ไฟล์ / โฟลเดอร์ | คำอธิบาย |
+| :--- | :--- |
+| `gear_tpms_lvgl/gear_tpms_lvgl.ino` | เฟิร์มแวร์หลัก (Gear + NimBLE TPMS + LVGL + WiFi + OTA) |
+| `gear_tpms_lvgl/web_ui.h` | Web App (PWA) ฝังในเฟิร์มแวร์ |
+| `gear_tpms_lvgl/bg_img.c` | ลายคาร์บอนพื้นหลังแบบ Tile `16×16` (512 ไบต์) |
+| `lv_conf.h` | ตั้งค่า LVGL 9 (ปิด widget ที่ไม่ใช้ให้ลงช่อง OTA 1.9MB) |
+| `User_Setup.h` | ตั้งค่าขาจอ ILI9488 สำหรับ TFT_eSPI |
+| `.github/workflows/build-release.yml` | GitHub Actions คอมไพล์ `.bin` ลง Releases อัตโนมัติ |
+| `Gear TPMS Wiring.html` | แผนผังการต่อสายแบบโต้ตอบ |
+| `คู่มือการใช้งาน ... .pdf` / `คู่มือการติดตั้ง ... .pdf` | คู่มือผู้ใช้และติดตั้ง |
 
-## 🔌 คำสั่ง Serial (ทางเลือก)
+---
 
-ใช้เมื่อไม่ต้องการใช้เว็บ ส่งผ่าน Serial Monitor:
+## 📸 ภาพการทำงานจริง & วิดีโอสาธิต
 
-- `n`, `1`–`5`, `r` เรียนรู้เกียร์นั้น (เก็บ 1 รอบ 40 ตัวอย่าง แทนที่ข้อมูลเดิมของเกียร์นั้น)
-- `wifi on` / `wifi off` เปิด/ปิด WiFi
+<details>
+<summary>คลิกเพื่อดูรูปภาพการติดตั้งและการแสดงผลจริง</summary>
 
-## 📂 ไฟล์ในโปรเจกต์
+![Preview 0](images/0.jpg)
+![Preview 1](images/1.png)
+![Preview 2](images/2.png)
+![Preview 3](images/3.png)
+![Preview 4](images/4.png)
+![Preview 5](images/5.png)
+![Preview 6](images/6.png)
 
-| ไฟล์ | คำอธิบาย |
-|---|---|
-| `gear_tpms_lvgl.ino` | โปรแกรมหลัก |
-| `web_ui.h` | หน้าเว็บ UI ฝังในเฟิร์มแวร์ |
-| `lv_conf.h` | ตั้งค่า LVGL |
-| `bg_img.c`, `car_img_1.c` | รูปพื้นหลังและรูปรถสำหรับ LVGL |
-| `Gear TPMS Wiring.html` | แผนผังการต่อสาย |
-| `คู่มือการใช้งาน ... .pdf` | คู่มือผู้ใช้ |
-| `คู่มือการติดตั้งและการต่อระบบ ... .pdf` | คู่มือติดตั้ง |
-| `images/` | รูปประกอบ README |
+</details>
 
-## 🎬 Gear Indicator + TPMS Monitor
-
-### Video 1
-
-[![Watch Video 1](https://img.youtube.com/vi/pbdVgF2p8Eg/0.jpg)](https://youtube.com/shorts/pbdVgF2p8Eg)
-
-### Video 2
-
-[![Watch Video 2](https://img.youtube.com/vi/tdm1FWJE6bg/0.jpg)](https://youtube.com/shorts/tdm1FWJE6bg)
-
-### Video 3
-
-[![Watch Video 3](https://img.youtube.com/vi/YCmBvR1Jriw/0.jpg)](https://youtube.com/shorts/YCmBvR1Jriw)
-
-### Video 4
-
-[![Watch Video 4](https://img.youtube.com/vi/AtAV9vgeeW0/0.jpg)](https://youtube.com/shorts/AtAV9vgeeW0)
+| Video 1 | Video 2 | Video 3 | Video 4 |
+| :---: | :---: | :---: | :---: |
+| [![Watch Video 1](https://img.youtube.com/vi/pbdVgF2p8Eg/0.jpg)](https://youtube.com/shorts/pbdVgF2p8Eg) | [![Watch Video 2](https://img.youtube.com/vi/tdm1FWJE6bg/0.jpg)](https://youtube.com/shorts/tdm1FWJE6bg) | [![Watch Video 3](https://img.youtube.com/vi/YCmBvR1Jriw/0.jpg)](https://youtube.com/shorts/YCmBvR1Jriw) | [![Watch Video 4](https://img.youtube.com/vi/AtAV9vgeeW0/0.jpg)](https://youtube.com/shorts/AtAV9vgeeW0) |
