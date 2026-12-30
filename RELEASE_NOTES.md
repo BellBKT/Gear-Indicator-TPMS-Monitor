@@ -1,0 +1,42 @@
+# Gear Indicator + TPMS Monitor (`v2.0-ota`)
+
+อัปเกรดใหญ่รอบเดียวจบ: ยกเครื่อง **Web App (PWA)** รองรับมือถือ แท็บเล็ต และจอแอนดรอยด์ติดรถ, แก้ปัญหา WiFi หลุดด้วย **NimBLE-Arduino**, เพิ่ม **Local Web OTA** อัปเดตเฟิร์มแวร์ผ่าน WiFi ในรถได้เลยโดยไม่ต้องต่อเน็ต และปรับปรุงหน้าจอ LVGL 480×320 ให้คมชัดและเตือนลมยางชัดเจนยิ่งขึ้น
+
+---
+
+## 🖥️ ตัวอย่างหน้าจอ ESP32 (ILI9488 480×320 · LVGL 9)
+![TFT Display Preview](https://raw.githubusercontent.com/BellBKT/Gear-Indicator-TPMS-Monitor/main/docs/images/tft-display.svg)
+
+## 📱 ตัวอย่าง Web App โฉมใหม่ (จอแอนดรอยด์ · แท็บเล็ต · มือถือ)
+![Web App UI Preview](https://raw.githubusercontent.com/BellBKT/Gear-Indicator-TPMS-Monitor/main/docs/images/web-ui-preview.svg)
+
+## 🔌 แผนผังการต่อวงจร (Wiring Diagram)
+![Wiring Diagram](https://raw.githubusercontent.com/BellBKT/Gear-Indicator-TPMS-Monitor/main/docs/images/wiring-diagram.svg)
+
+---
+
+## ✨ สิ่งที่ปรับปรุงในเวอร์ชันนี้
+
+- **Web App (PWA) ใหม่ทั้งหมด:**
+  - รองรับ **Add to Home Screen** เปิดเต็มจอเหมือนแอปจริง
+  - ปรับเมนูอัตโนมัติ: **Bottom Tab Bar** บนมือถือ และ **Left Navigation Rail** บนจอแอนดรอยด์ติดรถ (1024×600 Zero-Scroll)
+  - เส้น H-Pattern บางคมพร้อมเส้นเรืองแสงตามเกียร์ปัจจุบัน
+  - **รวมปุ่มเก็บเกียร์ไว้ใต้แผนผัง H** บนมือถือจิ้มเกียร์แล้วกดเก็บได้ทันทีโดยไม่ต้องเลื่อนจอ
+  - เพิ่ม **Night Dimmer** (หรี่แสง 100% / 60% / 30%), **เสียงเตือน Web Audio**, และ **สำรอง / กู้คืนค่าเกียร์ (JSON Import/Export)**
+- **แก้ WiFi หลุด & ลดขนาดเฟิร์มแวร์:**
+  - เปลี่ยน BLE เป็น **NimBLE-Arduino 2.x** (Passive Scan) ลดการแย่งคลื่น 2.4GHz และลดขนาด Flash ~500 KB (เหลือ ~1.67 MB ลงช่อง OTA 1.96 MB ได้สบายๆ)
+  - ปิด WiFi Modem Sleep, ลด TX Power เป็น `15 dBm` กันไฟกระชาก, เพิ่ม Captive Portal DNS + `http://geartpms.local`
+- **จอ LVGL & ความเสถียรระยะยาว:**
+  - ใช้พื้นหลังลายคาร์บอนแบบ Tile 512 ไบต์ (ลดจาก 307 KB), การ์ดยางย้อมสีพื้นหลังแดง/เหลืองเมื่อลมยางผิดปกติ, แสดงป้ายสถานะ WiFi บนจอหลัก
+  - ป้องกัน Race Condition (BLE ↔ loop), เก็บ Heartbeat ใน RTC RAM ลดการสึกหรอของ Flash/NVS, คาบอ่าน Hall คงที่ 100 Hz และปรับกฎทางผ่าน N ให้สับเกียร์เร็วไม่หน่วง
+
+---
+
+## 📦 เลือกดาวน์โหลดไฟล์ `.bin` ให้ตรงกับการใช้งาน
+
+| ไฟล์ | ขนาด | ใช้สำหรับ |
+| :--- | :---: | :--- |
+| **`gear_tpms_lvgl-ota.bin`** | ~1.67 MB | **อัปเดตผ่าน WiFi (Local Web OTA)** — โหลดลงมือถือแล้วอัปผ่านหน้าเว็บ `http://192.168.50.1` แท็บ **ระบบ** *(ค่าเกียร์และ TPMS ไม่หาย)* |
+| **`gear_tpms_lvgl-usb-merged.bin`** | 4.00 MB | **แฟลชครั้งแรกผ่าน USB** บนบอร์ดใหม่ที่ยังไม่เคยแบ่ง Partition OTA (แฟลชที่ offset `0x0`) |
+
+> **หมายเหตุ:** หากอัปเกรดจากเวอร์ชันเก่า (`Huge APP`) เป็นครั้งแรก ต้องแฟลชผ่าน USB 1 รอบเพื่อแบ่ง Partition `Minimal SPIFFS (1.9MB APP with OTA)` (แนะนำกด Export JSON สำรองค่าเกียร์เก็บไว้ก่อน) หลังจากนั้นสามารถอัปเดตไฟล์ `gear_tpms_lvgl-ota.bin` ผ่าน WiFi ในรถได้ตลอดครับ
