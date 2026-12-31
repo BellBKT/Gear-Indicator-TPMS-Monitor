@@ -44,7 +44,6 @@
 
 #include <WiFi.h>          // ต้องอยู่ก่อน TFT_eSPI
 #include <WebServer.h>
-#include <DNSServer.h>
 #include <ESPmDNS.h>
 #include <Update.h>
 #if USE_TFT
@@ -1382,7 +1381,6 @@ void handleSerial() {
 /* ========================================================= */
 
 WebServer server(80);
-DNSServer dnsServer;
 bool wifiOn = false;
 bool wifiStopReq = false;
 uint32_t wifiLastAct = 0;
@@ -1727,7 +1725,6 @@ bool wifiStart() {
     WiFi.mode(WIFI_OFF);
     return false;
   }
-  dnsServer.start(53, "*", apIp);        // Captive Portal DNS
   MDNS.begin("geartpms");                // เข้าผ่าน http://geartpms.local ได้
   server.begin();
   wifiOn = true;
@@ -1742,7 +1739,6 @@ bool wifiStart() {
 
 void wifiStop() {
   if (!wifiOn) return;
-  dnsServer.stop();
   MDNS.end();
   server.stop();
   WiFi.softAPdisconnect(true);
@@ -2018,17 +2014,12 @@ void wifiRoutes() {
   server.on("/api/logclear", HTTP_POST, hLogClear);
   server.on("/api/time", HTTP_POST, hTime);
   server.on("/api/ota", HTTP_POST, hOtaDone, hOtaUpload);
-  // ตอบ 204 สำหรับ Android connectivity check เพื่อให้มือถือค้างอยู่บน WiFi GearTPMS และเปิดใน Chrome จริงได้ (ไม่ติดหน้าต่าง Captive Portal)
-  server.on("/generate_204", HTTP_GET, []() { server.send(204); });
-  server.on("/gen_204", HTTP_GET, []() { server.send(204); });
-  server.on("/hotspot-detect.html", HTTP_GET, hRoot);
   server.on("/favicon.ico", HTTP_GET, hIcon);
-  server.onNotFound([]() { server.sendHeader("Location", "http://" WIFI_IP "/", true); server.send(302, "text/plain", ""); });
+  server.onNotFound([]() { server.send(404, "text/plain", "not found"); });
 }
 
 void wifiLoop() {
   if (!wifiOn) return;
-  dnsServer.processNextRequest();
   server.handleClient();
   if (!otaBusy && (wifiStopReq || millis() - wifiLastAct > WIFI_IDLE_MS)) wifiStop();
 }
