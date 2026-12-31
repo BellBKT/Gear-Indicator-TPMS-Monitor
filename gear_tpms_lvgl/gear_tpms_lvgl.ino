@@ -31,7 +31,7 @@
 #define WIFI_IDLE_MS     (15UL * 60UL * 1000UL)
 #define WIFI_MIN_HEAP    55000
 #define BOOT_STEP_MS     240
-#define FW_VERSION       "v2.0-ota"
+#define FW_VERSION       "v2.0.1-ota"
 #define WDT_TIMEOUT_MS   10000
 #define VSENSE_PIN       -1         // ADC1: 36 หรือ 39 (-1 = ไม่ใช้)
 #define VSENSE_RATIO     2.0f
@@ -1774,6 +1774,10 @@ void hManifest() {
   server.sendHeader("Cache-Control", "public, max-age=86400");
   server.send_P(200, "application/manifest+json", WEB_MANIFEST, sizeof(WEB_MANIFEST) - 1);
 }
+void hIcon() {
+  server.sendHeader("Cache-Control", "public, max-age=86400");
+  server.send_P(200, "image/svg+xml", WEB_ICON, sizeof(WEB_ICON) - 1);
+}
 
 void hState() {
   Tire snap[4];
@@ -1991,6 +1995,7 @@ void hOtaUpload() {
 void wifiRoutes() {
   server.on("/", HTTP_GET, hRoot);
   server.on("/manifest.json", HTTP_GET, hManifest);
+  server.on("/icon.svg", HTTP_GET, hIcon);
   server.on("/api/state", HTTP_GET, hState);
   server.on("/api/learn", HTTP_POST, hLearn);
   server.on("/api/learncancel", HTTP_POST, hLearnCancel);
@@ -2013,10 +2018,11 @@ void wifiRoutes() {
   server.on("/api/logclear", HTTP_POST, hLogClear);
   server.on("/api/time", HTTP_POST, hTime);
   server.on("/api/ota", HTTP_POST, hOtaDone, hOtaUpload);
-  // Captive portal probe redirects (Android / iOS)
-  server.on("/generate_204", HTTP_GET, hRoot);
+  // ตอบ 204 สำหรับ Android connectivity check เพื่อให้มือถือค้างอยู่บน WiFi GearTPMS และเปิดใน Chrome จริงได้ (ไม่ติดหน้าต่าง Captive Portal)
+  server.on("/generate_204", HTTP_GET, []() { server.send(204); });
+  server.on("/gen_204", HTTP_GET, []() { server.send(204); });
   server.on("/hotspot-detect.html", HTTP_GET, hRoot);
-  server.on("/favicon.ico", HTTP_GET, []() { server.send(204); });
+  server.on("/favicon.ico", HTTP_GET, hIcon);
   server.onNotFound([]() { server.sendHeader("Location", "http://" WIFI_IP "/", true); server.send(302, "text/plain", ""); });
 }
 

@@ -1,18 +1,22 @@
 #pragma once
 #include <pgmspace.h>
 
+const char WEB_ICON[] PROGMEM = R"ICO(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="40" fill="#080a0e"/><path d="M52 50v92M96 50v92M140 50v92M52 96h88" stroke="#ffb400" stroke-width="12" stroke-linecap="round" fill="none"/><circle cx="96" cy="96" r="16" fill="#22e564"/></svg>)ICO";
+
 const char WEB_MANIFEST[] PROGMEM = R"MAN({
   "name": "Gear TPMS Console",
   "short_name": "Gear·TPMS",
   "start_url": "/#live",
+  "scope": "/",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#080a0e",
   "theme_color": "#080a0e",
   "icons": [{
-    "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%23080a0e'/%3E%3Cpath d='M52 50v92M96 50v92M140 50v92M52 96h88' stroke='%23ffb400' stroke-width='12' stroke-linecap='round' fill='none'/%3E%3Ccircle cx='96' cy='96' r='16' fill='%2322e564'/%3E%3C/svg%3E",
-    "sizes": "192x192",
-    "type": "image/svg+xml"
+    "src": "/icon.svg",
+    "sizes": "192x192 512x512",
+    "type": "image/svg+xml",
+    "purpose": "any maskable"
   }]
 })MAN";
 
@@ -20,10 +24,13 @@ const char WEB_UI[] PROGMEM = R"WEBUI(<!doctype html><html lang="th"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#080a0e">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Gear·TPMS">
 <link rel="manifest" href="/manifest.json">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23080a0e'/%3E%3Cpath d='M18 16v32M32 16v32M46 16v32M18 32h28' stroke='%23ffb400' stroke-width='5' stroke-linecap='round' fill='none'/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
+<link rel="apple-touch-icon" href="/icon.svg">
 <title>Gear·TPMS Console</title>
 <style>
 :root{
@@ -36,7 +43,7 @@ const char WEB_UI[] PROGMEM = R"WEBUI(<!doctype html><html lang="th"><head>
   --r:14px; --rs:9px; color-scheme:dark;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;margin:0;padding:0;background:var(--bg);color:var(--fg);font:14px/1.45 var(--ui);overflow:hidden}
+html,body{min-height:100%;height:auto;margin:0;padding:0;background:var(--bg);color:var(--fg);font:14px/1.45 var(--ui)}
 body{
   background-image:
     radial-gradient(80% 55% at 50% 0%,rgba(0,224,255,.045),transparent 65%),
@@ -50,12 +57,13 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-o
 .muted{color:var(--mute)}
 .small{font-size:12.5px}
 
-/* ---------- App Shell ---------- */
-.shell{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
+/* ---------- App Shell (Fixed Nav + Normal Document Scroll: 100% WebView safe) ---------- */
+.shell{min-height:100vh}
 .top{
-  display:flex;align-items:center;gap:10px;flex-shrink:0;z-index:20;
-  padding:calc(8px + env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px)) 8px max(14px,env(safe-area-inset-left,0px));
-  background:rgba(9,11,16,.94);border-bottom:1px solid var(--line);
+  position:sticky;top:0;z-index:30;height:48px;
+  display:flex;align-items:center;gap:10px;
+  padding:0 max(14px,env(safe-area-inset-right,0px)) 0 max(14px,env(safe-area-inset-left,0px));
+  background:rgba(9,11,16,.96);border-bottom:1px solid var(--line);
 }
 .brand{display:flex;align-items:center;gap:8px;font:800 14px var(--num);letter-spacing:.14em}
 .brand .mk{width:7px;height:18px;border-radius:2px;background:linear-gradient(180deg,var(--red),var(--amber));transform:skewX(-14deg)}
@@ -67,12 +75,13 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-o
 .conn.bad{color:var(--red);background:rgba(255,71,87,.12);border-color:rgba(255,71,87,.35)}
 .conn.sim{color:var(--warn);background:rgba(255,212,59,.1);border-color:rgba(255,212,59,.35)}
 
-.body{display:flex;flex:1;min-height:0;overflow:hidden}
+.body{display:block}
 /* Left Nav Rail (Android Head Unit / Tablet / Desktop >=720px) */
 nav.rail{
-  display:flex;flex-direction:column;gap:4px;width:78px;flex-shrink:0;
-  padding:10px 6px calc(10px + env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-left,0px));
-  background:rgba(11,14,20,.96);border-right:1px solid var(--line);z-index:15;
+  position:fixed;left:0;top:48px;bottom:0;width:78px;z-index:25;
+  display:flex;flex-direction:column;gap:4px;
+  padding:10px 6px calc(10px + env(safe-area-inset-bottom,0px));
+  background:rgba(11,14,20,.98);border-right:1px solid var(--line);
 }
 .tab{
   appearance:none;border:0;background:transparent;color:var(--mute);
@@ -85,25 +94,27 @@ nav.rail{
 .tab[aria-selected=true]::before{content:"";position:absolute;left:0;top:22%;bottom:22%;width:3px;border-radius:0 3px 3px 0;background:var(--amber)}
 
 main.cnt{
-  flex:1;min-width:0;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  margin-left:78px;min-height:calc(100vh - 48px);
   padding:14px max(14px,env(safe-area-inset-right,0px)) 24px 14px;
 }
 
-/* Mobile Portrait (<720px): Bottom Tab Bar like Native App */
+/* Mobile Portrait (<720px): Fixed Bottom Tab Bar like Native App */
 @media(max-width:719px){
-  .body{flex-direction:column}
   nav.rail{
-    order:2;width:100%;flex-direction:row;justify-content:space-around;
+    top:auto;left:0;right:0;bottom:0;width:100%;height:auto;
+    flex-direction:row;justify-content:space-around;
     padding:6px 4px calc(8px + env(safe-area-inset-bottom,0px));
     border-right:0;border-top:1px solid var(--line);
   }
   .tab{flex:1;padding:6px 2px;font-size:10.5px}
   .tab[aria-selected=true]::before{left:26%;right:26%;top:0;bottom:auto;width:auto;height:2.5px;border-radius:0 0 3px 3px}
-  main.cnt{padding:12px 12px 20px}
+  main.cnt{margin-left:0;padding:12px 12px calc(82px + env(safe-area-inset-bottom,0px))}
 }
 
 .page{display:none}.page.on{display:block}
-#p-live.on{display:flex;flex-direction:column;height:100%;min-height:430px}
+#p-live.on{display:flex;flex-direction:column;min-height:calc(100vh - 76px)}
+@media(max-width:719px){#p-live.on{min-height:auto}}
+body.cockpit main.cnt{margin-left:0;padding:8px}
 
 /* ---------- Cards & Primitives ---------- */
 .card{background:var(--glass);border:1px solid var(--line);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;min-width:0}
@@ -324,7 +335,7 @@ details.how summary{cursor:pointer;color:var(--mute);font-size:12.5px}
       </div>
 
       <!-- ===================== LIVE COCKPIT ===================== -->
-      <section class="page" id="p-live" aria-labelledby="t-live">
+      <section class="page on" id="p-live" aria-labelledby="t-live">
         <div class="live-wrap">
           <div class="live-stage" id="live">
             <div class="lv-top">
@@ -930,7 +941,8 @@ function renderSettings(){
   document.querySelectorAll('#unitSeg button').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.v==='1')===T.bar)));
   $('unitHint').textContent='หน่วย '+uName().toUpperCase();
   const dec=T.bar?2:1;
-  if(!settingsDirty && !['fLo','fWa','fHi'].includes(document.activeElement?.id)){
+  const ae=document.activeElement;
+  if(!settingsDirty && (!ae || ['fLo','fWa','fHi'].indexOf(ae.id)<0)){
     $('fLo').value=toUnit(T.lo).toFixed(dec); $('fWa').value=toUnit(T.wa).toFixed(dec); $('fHi').value=toUnit(T.hi).toFixed(dec);
     ['fLo','fWa','fHi'].forEach(id=>$(id).step=T.bar?'0.01':'0.1');
   }
@@ -960,12 +972,14 @@ function renderSys(){
 
 function renderActive(){
   if(!S) return;
-  renderHeader();
-  if(curPage==='live') renderLive();
-  else if(curPage==='gear') renderGear();
-  else if(curPage==='connect') renderTpms();
-  else if(curPage==='settings') renderSettings();
-  else if(curPage==='system') renderSys();
+  try{
+    renderHeader();
+    if(curPage==='live') renderLive();
+    else if(curPage==='gear') renderGear();
+    else if(curPage==='connect') renderTpms();
+    else if(curPage==='settings') renderSettings();
+    else if(curPage==='system') renderSys();
+  }catch(e){}
 }
 function syncRuns(){
   const rc=S.rc.join(',');
@@ -1006,6 +1020,7 @@ function showPage(p){
   curPage=p;
   PAGES.forEach(k=>{ $('p-'+k).classList.toggle('on',k===p); $('t-'+k).setAttribute('aria-selected',String(k===p)); });
   try{ history.replaceState(null,'','#'+p); }catch(e){}
+  try{ window.scrollTo(0,0); }catch(e){}
   if(p!=='live' && document.body.classList.contains('cockpit')) setCockpit(false);
   if(p==='system' && !D) getJson('/api/diag').then(d=>{ D=d; renderSys(); }).catch(()=>{});
   if(S) renderActive();
