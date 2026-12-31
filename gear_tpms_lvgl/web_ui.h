@@ -186,15 +186,18 @@ body.cockpit main.cnt{margin-left:0;padding:8px}
 .lv-left{display:flex;flex-direction:column;align-items:center;text-align:center}
 .lv-cap{font:700 11px var(--num);letter-spacing:.42em;color:var(--mute)}
 .lv-num{
-  font:900 italic clamp(110px,24vmin,220px)/.9 "Arial Black","Segoe UI Black",Impact,sans-serif;
+  font-family:"Arial Black","Segoe UI Black",Impact,"Helvetica Neue",Arial,sans-serif;
+  font-weight:900;font-style:italic;line-height:.9;font-size:150px;
   color:var(--gc);text-shadow:0 0 36px var(--gcs),0 6px 0 rgba(0,0,0,.55);
   transform:skewX(-7deg);margin:4px 0 8px;padding-inline:.06em;
 }
+@media(min-width:720px){.lv-num{font-size:210px}}
+@media(min-width:1000px){.lv-num{font-size:240px}}
 .lv-num.flash{animation:fl .45s ease-out}
 @keyframes fl{0%{transform:skewX(-7deg) scale(1.14);filter:brightness(1.7)}100%{transform:skewX(-7deg) scale(1);filter:none}}
 .lv-state{font:600 15px var(--ui);color:var(--fg)}
 .ladder{display:flex;gap:5px;margin-top:8px}
-.ladder span{width:clamp(28px,4.5vw,38px);height:28px;display:grid;place-items:center;border-radius:6px;font:800 14px var(--num);color:var(--mute);background:rgba(0,0,0,.45);border:1px solid var(--line);transform:skewX(-7deg)}
+.ladder span{width:34px;height:28px;display:grid;place-items:center;border-radius:6px;font:800 14px var(--num);color:var(--mute);background:rgba(0,0,0,.45);border:1px solid var(--line);transform:skewX(-7deg)}
 .ladder span.on{color:#080a0e;border-color:transparent}
 .lv-right{display:flex;flex-direction:column;align-items:center;gap:8px}
 .lv-hall{font:600 11.5px var(--num);color:var(--mute);background:rgba(0,0,0,.4);padding:4px 12px;border-radius:99px;border:1px solid var(--line)}
@@ -322,7 +325,7 @@ details.how summary{cursor:pointer;color:var(--mute);font-size:12.5px}
       </button>
     </nav>
 
-    <main class="cnt" id="cnt">
+    <main class="cnt" id="mainCnt">
       <div class="warn-bar" id="wifiWarn" hidden>
         <span>⏱ WiFi จะปิดอัตโนมัติใน <b class="num" id="wifiWarnSec"></b></span>
         <div class="sp"></div>

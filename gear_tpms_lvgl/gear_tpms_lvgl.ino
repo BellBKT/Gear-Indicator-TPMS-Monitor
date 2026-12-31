@@ -31,7 +31,7 @@
 #define WIFI_IDLE_MS     (15UL * 60UL * 1000UL)
 #define WIFI_MIN_HEAP    55000
 #define BOOT_STEP_MS     240
-#define FW_VERSION       "v2.0.1-ota"
+#define FW_VERSION       "v2.0.2-ota"
 #define WDT_TIMEOUT_MS   10000
 #define VSENSE_PIN       -1         // ADC1: 36 หรือ 39 (-1 = ไม่ใช้)
 #define VSENSE_RATIO     2.0f
