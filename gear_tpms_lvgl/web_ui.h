@@ -963,7 +963,7 @@ const fmtV=v=>v>0?(v/1000).toFixed(2)+' V':'—';
 function renderSys(){
   const s=S.sys;
   const setKv=(box,rows)=>{ box.innerHTML=rows.map(r=>'<dt>'+r[0]+'</dt><dd>'+r[1]+'</dd>').join(''); };
-  setKv($('sysWifi'),[['ชื่อ WiFi',s.ssid],['ที่อยู่','http://'+s.ip+' · geartpms.local'],['ผู้เชื่อมต่อ',s.cl+' เครื่อง'],['ปิดอัตโนมัติใน',fmtT(s.off)]]);
+  setKv($('sysWifi'),[['ชื่อ WiFi',s.ssid],['ที่อยู่','http://'+s.ip+' · geartpms.local'],['ผู้เชื่อมต่อ',s.cl+' เครื่อง (หลุดสะสม '+(s.wd||0)+' ครั้ง)'],['ปิดอัตโนมัติใน',fmtT(s.off)]]);
   setKv($('sysInfo'),[['เวลาที่เปิดอยู่',fmtT(s.up)],['RAM ว่าง',(s.heap/1024).toFixed(0)+' KB (ต่ำสุด '+(s.mh/1024).toFixed(0)+' KB)'],['เฟิร์มแวร์',s.ver||'—']]);
   setKv($('sysDiag'),[['บูตครั้งนี้เพราะ',rsT(s.rs)],['เปิดเครื่องครั้งที่',s.bs],['ลูปช้าสุด / ช้า>0.5วิ',s.lm+' ms / '+s.st+' ครั้ง'],['แรงดัน 5V',s.vv&&s.vv[0]>0?fmtV(s.vv[0])+' ('+fmtV(s.vv[1])+'–'+fmtV(s.vv[2])+')':'ไม่ได้ต่อวงจรวัด']]);
   if(D&&D.boots){
@@ -984,9 +984,9 @@ function renderActive(){
     else if(curPage==='system') renderSys();
   }catch(e){}
 }
-function syncRuns(){
+async function syncRuns(){
   const rc=S.rc.join(',');
-  if(rc!==lastRc){ lastRc=rc; loadGears(); loadRuns(selIdx); }
+  if(rc!==lastRc){ lastRc=rc; await loadGears(); await loadRuns(selIdx); }
   if(lastSeq===null) lastSeq=S.ln.seq;
   else if(S.ln.seq!==lastSeq){
     lastSeq=S.ln.seq;
@@ -1001,7 +1001,7 @@ function setConn(){
   t.textContent=SIM?'โหมดตัวอย่าง':(failCount>=5?'ขาดการเชื่อมต่อ':'เชื่อมต่อแล้ว');
 }
 async function refresh(){
-  try{ S=await getState(); failCount=0; setConn(); renderActive(); syncRuns(); }
+  try{ S=await getState(); failCount=0; setConn(); renderActive(); await syncRuns(); }
   catch(e){ failCount++; setConn(); if(curPage==='live'&&S) $('live').classList.toggle('lost',!SIM&&failCount>=5); }
 }
 
@@ -1013,7 +1013,7 @@ async function loop(){
     if(!SIM && curPage==='live' && Date.now()-lastKeep>60000){ lastKeep=Date.now(); post('/api/wifi',{on:'1'}).catch(()=>{}); }
     if(curPage==='system' && Date.now()-lastDiag>10000){ lastDiag=Date.now(); try{ D=await getJson('/api/diag'); if(curPage==='system') renderSys(); }catch(e){} }
   }
-  const delay = (curPage==='live' || (S&&S.ln.on)) ? 300 : (curPage==='gear' ? 500 : 1200);
+  const delay = (curPage==='live') ? 400 : (curPage==='gear' ? 650 : 1200);
   timerId = setTimeout(loop, delay);
 }
 

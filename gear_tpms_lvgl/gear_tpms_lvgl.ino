@@ -31,7 +31,7 @@
 #define WIFI_IDLE_MS     (15UL * 60UL * 1000UL)
 #define WIFI_MIN_HEAP    55000
 #define BOOT_STEP_MS     240
-#define FW_VERSION       "v2.0.4-ota"
+#define FW_VERSION       "v2.0.5-ota"
 #define WDT_TIMEOUT_MS   10000
 #define VSENSE_PIN       -1         // ADC1: 36 หรือ 39 (-1 = ไม่ใช้)
 #define VSENSE_RATIO     2.0f
@@ -841,8 +841,12 @@ void recomputeCenter(int idx) {
 
 void commitRuns(int idx) {
   recomputeCenter(idx);
-  saveLearned();
-  saveRuns();
+  prefsGear.begin("gear", false);
+  prefsGear.putUChar("mask", learnedMask);
+  prefsGear.putBytes("vec", vecs, sizeof(vecs));
+  prefsGear.putBytes("runs", runs, sizeof(runs));
+  prefsGear.putBytes("rc", runCnt, sizeof(runCnt));
+  prefsGear.end();
   updateLearnedLabel();
 }
 
@@ -1409,6 +1413,8 @@ WebServer server(80);
 bool wifiOn = false;
 bool wifiStopReq = false;
 uint32_t wifiLastAct = 0;
+volatile uint16_t wifiDrops = 0;
+bool wifiEvReg = false;
 void wifiTouch() { wifiLastAct = millis(); }
 
 /* ================= DIAG (RTC RAM + Low-Wear NVS) ================= */
@@ -1740,6 +1746,10 @@ void hTime() {
 bool wifiStart() {
   if (wifiOn) return true;
   if (ESP.getFreeHeap() < WIFI_MIN_HEAP) return false;
+  if (!wifiEvReg) {
+    wifiEvReg = true;
+    WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t) { wifiDrops++; }, ARDUINO_EVENT_WIFI_AP_STADISCONNECTED);
+  }
   WiFi.mode(WIFI_AP);
   WiFi.setSleep(false);                  // ปิด modem sleep กัน WiFi หลุดตอนใช้ร่วมกับ BLE
   WiFi.setTxPower(WIFI_POWER_17dBm);     // แรงพอทะลุคอนโซลรถ แต่ยังต่ำกว่า 19.5dBm กันไฟกระชาก
@@ -1779,7 +1789,6 @@ void wifiStop() {
 
 static void sendJson(const String& j) {
   server.sendHeader("Cache-Control", "no-store");
-  server.sendHeader("Connection", "close");
   server.send(200, "application/json", j);
 }
 static void jNum(String& j, float v, int dec) {
@@ -1794,17 +1803,14 @@ static void safeNum(char* b, size_t sz, int& p, float v, int dec) {
 void hRoot() {
   wifiTouch();
   server.sendHeader("Cache-Control", "no-cache");
-  server.sendHeader("Connection", "close");
   server.send_P(200, "text/html; charset=utf-8", WEB_UI, sizeof(WEB_UI) - 1);
 }
 void hManifest() {
   server.sendHeader("Cache-Control", "public, max-age=86400");
-  server.sendHeader("Connection", "close");
   server.send_P(200, "application/manifest+json", WEB_MANIFEST, sizeof(WEB_MANIFEST) - 1);
 }
 void hIcon() {
   server.sendHeader("Cache-Control", "public, max-age=86400");
-  server.sendHeader("Connection", "close");
   server.send_P(200, "image/svg+xml", WEB_ICON, sizeof(WEB_ICON) - 1);
 }
 
@@ -1845,12 +1851,11 @@ void hState() {
   }
   long remain = (long)(WIFI_IDLE_MS - (millis() - wifiLastAct)) / 1000;
   if (remain < 0) remain = 0;
-  safeAppend(j, sizeof(j), p, "]},\"sys\":{\"ssid\":\"%s\",\"ip\":\"%s\",\"cl\":%d,\"off\":%ld,\"heap\":%u,\"up\":%lu,\"ver\":\"%s\","
+  safeAppend(j, sizeof(j), p, "]},\"sys\":{\"ssid\":\"%s\",\"ip\":\"%s\",\"cl\":%d,\"wd\":%u,\"off\":%ld,\"heap\":%u,\"up\":%lu,\"ver\":\"%s\","
                               "\"rs\":\"%s\",\"bs\":%u,\"lm\":%u,\"st\":%u,\"mh\":%u,\"vv\":[%u,%u,%u]}}",
-             WIFI_SSID, WIFI_IP, WiFi.softAPgetStationNum(), remain, (unsigned)ESP.getFreeHeap(), millis() / 1000UL, FW_VERSION,
+             WIFI_SSID, WIFI_IP, WiFi.softAPgetStationNum(), (unsigned)wifiDrops, remain, (unsigned)ESP.getFreeHeap(), millis() / 1000UL, FW_VERSION,
              rstName(bootReason), hb.seq, hb.loopMax, hb.stalls, (unsigned)ESP.getMinFreeHeap(), hb.vLast, hb.vMin, hb.vMax);
   server.sendHeader("Cache-Control", "no-store");
-  server.sendHeader("Connection", "close");
   server.send(200, "application/json", j);
 }
 
