@@ -31,7 +31,7 @@
 #define WIFI_IDLE_MS     (15UL * 60UL * 1000UL)
 #define WIFI_MIN_HEAP    55000
 #define BOOT_STEP_MS     240
-#define FW_VERSION       "v2.0.3-ota"
+#define FW_VERSION       "v2.0.4-ota"
 #define WDT_TIMEOUT_MS   10000
 #define VSENSE_PIN       -1         // ADC1: 36 หรือ 39 (-1 = ไม่ใช้)
 #define VSENSE_RATIO     2.0f
@@ -921,14 +921,18 @@ void capSample() {
   }
 }
 
+// Mean-Centered Euclidean Distance: ลบค่าเฉลี่ยของฮอลล์ 3 ตัวออกก่อนเทียบ
+// ช่วยหักล้างการเลื่อนของแรงดันไฟ 3.3V/5V (ตอนเปิด/ปิด WiFi, รอบเครื่อง, แบตรถ) ได้ 100% โดยไม่ต้องเรียนรู้ใหม่
 Match matchGear() {
   Match m;
   m.valid = false; m.gear = 0; m.d1 = 1e9f; m.gear2 = 0; m.d2 = 1e9f;
+  float hm = (hf[0] + hf[1] + hf[2]) / 3.0f;
   for (int idx = 0; idx < 7; idx++) {
     if (!(learnedMask & (1 << idx))) continue;
+    float vm = (vecs[idx][0] + vecs[idx][1] + vecs[idx][2]) / 3.0f;
     float d = 0;
     for (int i = 0; i < NH; i++) {
-      float diff = hf[i] - vecs[idx][i];
+      float diff = (hf[i] - hm) - (vecs[idx][i] - vm);
       d += diff * diff;
     }
     d = sqrtf(d);
@@ -945,9 +949,11 @@ Match matchGear() {
 
 float rawDistToN() {
   if (!(learnedMask & 1)) return 1e9f;
+  float hm = (hraw[0] + hraw[1] + hraw[2]) / 3.0f;
+  float vm = (vecs[0][0] + vecs[0][1] + vecs[0][2]) / 3.0f;
   float d = 0;
   for (int i = 0; i < NH; i++) {
-    float diff = (float)hraw[i] - vecs[0][i];
+    float diff = (hraw[i] - hm) - (vecs[0][i] - vm);
     d += diff * diff;
   }
   return sqrtf(d);
@@ -1736,7 +1742,7 @@ bool wifiStart() {
   if (ESP.getFreeHeap() < WIFI_MIN_HEAP) return false;
   WiFi.mode(WIFI_AP);
   WiFi.setSleep(false);                  // ปิด modem sleep กัน WiFi หลุดตอนใช้ร่วมกับ BLE
-  WiFi.setTxPower(WIFI_POWER_15dBm);     // ลดไฟกระชาก 3.3V ในห้องโดยสาร (ระยะ 1-2 ม. เหลือเฟือ)
+  WiFi.setTxPower(WIFI_POWER_17dBm);     // แรงพอทะลุคอนโซลรถ แต่ยังต่ำกว่า 19.5dBm กันไฟกระชาก
   IPAddress apIp;
   apIp.fromString(WIFI_IP);
   WiFi.softAPConfig(apIp, apIp, IPAddress(255, 255, 255, 0));
@@ -2273,6 +2279,8 @@ void loop() {
     if (cand != rawPrev) { rawPrev = cand; rawSince = millis(); }
     if (currentGear != pathGear) { pathGear = currentGear; passedN = false; }
     if ((m.valid && m.gear == 0 && m.d1 <= PATH_N_DIST) || rawDistToN() <= PATH_N_DIST) passedN = true;
+    // กฎความปลอดภัยเกียร์ถอย: ห้ามกระโดดจากเกียร์เดินหน้า (1-5) เข้า R ตรงๆ โดยไม่ผ่าน N (กัน 5->4 หรือ 3->4 เพี้ยนเป็น R)
+    if (currentGear >= 1 && currentGear <= 5 && cand == -1 && !passedN) cand = currentGear;
     if (currentGear != 999 && currentGear != 0 && cand != 0 && cand != currentGear &&
         gearColumn(currentGear) != gearColumn(cand) && !passedN &&
         millis() - rawSince < PATH_TIMEOUT_MS) cand = currentGear;

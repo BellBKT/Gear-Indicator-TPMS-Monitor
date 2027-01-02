@@ -668,7 +668,7 @@ async function fetchT(url, opts, ms){
     return await r.json();
   } finally { if(tm) clearTimeout(tm); }
 }
-const getState = () => SIM ? Promise.resolve(sim.state()) : fetchT('/api/state', null, 2500);
+const getState = () => SIM ? Promise.resolve(sim.state()) : fetchT('/api/state', null, 3500);
 const getJson  = p => SIM ? Promise.resolve(sim.get(p)) : fetchT(p, null, 3500);
 const post     = (p,d) => SIM ? sim.post(p,d||{}) : fetchT(p, {method:'POST', body:new URLSearchParams(d||{})}, 4000);
 function toast(msg){ const t=$('toast'); t.textContent=msg; t.hidden=false; clearTimeout(toast.k); toast.k=setTimeout(()=>{t.hidden=true;},2600); }
@@ -764,7 +764,7 @@ function renderHeader(){
 function renderLive(){
   const cur=(S.g==null)?-2:gIdx(S.g);
   const live=$('live');
-  live.classList.toggle('lost', !SIM && failCount>=3);
+  live.classList.toggle('lost', !SIM && failCount>=5);
   const col=cur>=0?GCOL[cur]:'#8892a4';
   live.style.setProperty('--gc',col); live.style.setProperty('--gcs',hexA(col,.22));
   $('lvGlow').setAttribute('d', cur>=0?PATHS[cur]:'');
@@ -997,12 +997,12 @@ function syncRuns(){
 }
 function setConn(){
   const c=$('conn'), t=$('connTxt');
-  c.className='conn'+(SIM?' sim':(failCount>=3?' bad':''));
-  t.textContent=SIM?'โหมดตัวอย่าง':(failCount>=3?'ขาดการเชื่อมต่อ':'เชื่อมต่อแล้ว');
+  c.className='conn'+(SIM?' sim':(failCount>=5?' bad':''));
+  t.textContent=SIM?'โหมดตัวอย่าง':(failCount>=5?'ขาดการเชื่อมต่อ':'เชื่อมต่อแล้ว');
 }
 async function refresh(){
   try{ S=await getState(); failCount=0; setConn(); renderActive(); syncRuns(); }
-  catch(e){ failCount++; setConn(); if(curPage==='live'&&S) $('live').classList.toggle('lost',!SIM&&failCount>=3); }
+  catch(e){ failCount++; setConn(); if(curPage==='live'&&S) $('live').classList.toggle('lost',!SIM&&failCount>=5); }
 }
 
 /* ---------------- Smart Adaptive Polling Loop ---------------- */
