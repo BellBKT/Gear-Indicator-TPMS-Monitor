@@ -345,6 +345,7 @@ details.how summary{cursor:pointer;color:var(--mute);font-size:12.5px}
               <span class="lv-tag">LIVE</span>
               <span class="muted small">หน้าปัดแสดงผลสด</span>
               <div class="sp"></div>
+              <button class="btn sm dng" id="lvMark" title="มาร์กว่าตอนนี้แสดงเกียร์ผิด">มาร์กผิด</button>
               <button class="btn sm" id="lvDim" title="หรี่แสงตอนกลางคืน">แสง: 100%</button>
               <button class="btn sm" id="lvBeep" aria-pressed="false">เสียง: ปิด</button>
               <button class="btn sm" id="lvWake" aria-pressed="false">คงจอ</button>
@@ -405,6 +406,7 @@ details.how summary{cursor:pointer;color:var(--mute);font-size:12.5px}
                 <div class="ql-act">
                   <button class="btn pri" id="btnLearn">เก็บรอบแรก</button>
                   <button class="btn" id="btnLock">ล็อก</button>
+                  <button class="btn dng" id="btnMark" title="มาร์กว่าตอนนี้แสดงเกียร์ผิด">มาร์กผิด</button>
                 </div>
                 <div class="capbox" id="capBox" hidden>
                   <div><span class="rec"></span><b id="capTitle">กำลังเก็บ</b></div>
@@ -570,6 +572,10 @@ details.how summary{cursor:pointer;color:var(--mute);font-size:12.5px}
                 <button class="btn sm dng" id="logClear">ล้าง log</button>
               </div>
             </div>
+            <div class="card">
+              <div class="hd"><div><h2>SYSTEM EVENTS</h2><h3>ประวัติ WiFi / ค้าง / มาร์กเกียร์ผิด</h3></div><span class="pill off" id="sysEvCnt">0</span></div>
+              <div class="tbl"><table id="sysEvTbl"></table></div>
+            </div>
           </div>
         </div>
       </section>
@@ -636,7 +642,7 @@ const sim = {
     if(path==='/api/gears') return {g:this.runs.map((r,i)=>{ const c=this.v[i]||[0,0,0];
       return {n:r.length,c:c,mn:[0,1,2].map(k=>r.length?Math.min(...r.map(x=>x[3+k])):c[k]),mx:[0,1,2].map(k=>r.length?Math.max(...r.map(x=>x[6+k])):c[k])}; })};
     if(path==='/api/diag'){ const p=(n,up,mh,lm,st)=>({seq:n,e0:0,up:up,heap:mh+9000,mh:mh,lm:lm,st:st,v:[0,0,0],g:2,w:1});
-      return {boot:{seq:5,rs:'POWERON',e0:0},now:p(5,600,108000,28,0),boots:[{seq:5,rs:'POWERON',p:p(4,3200,110000,45,0)}],ne:12}; }
+      return {boot:{seq:5,rs:'POWERON',e0:0},now:p(5,600,108000,28,0),boots:[{seq:5,rs:'POWERON',p:p(4,3200,110000,45,0)}],ne:12,ns:2,sysLog:[{s:5,t:10,e:0,ty:1,g:0,a:100,w:1,c:0,h:[1240,1271,1250]},{s:5,t:45,e:0,ty:6,g:4,a:-1,w:1,c:88,h:[1351,1397,1538]}]}; }
     const m=path.match(/runs\?i=(\d)/); if(m) return {i:+m[1],r:this.runs[+m[1]]};
     return {};
   },
@@ -959,6 +965,8 @@ function validate(v){ if([v.lo,v.wa,v.hi].some(x=>!isFinite(x))) return 'กร�
 
 const RS={POWERON:'ไฟเข้าใหม่ (ปกติ)',EXT:'รีเซ็ตภายนอก',SW:'สั่งรีสตาร์ต',PANIC:'ค้าง/พัง (Panic)',INT_WDT:'ค้าง (WDT)',TASK_WDT:'ค้าง (WDT)',WDT:'ค้าง (WDT)',BROWNOUT:'ไฟตก (Brownout)',DEEPSLEEP:'ตื่นจากหลับ',UNKNOWN:'ไม่ทราบ'};
 const rsT=r=>RS[r]||r;
+const EVTY={1:'WiFi เปิด',2:'WiFi ปิด',3:'มือถือต่อ',4:'WiFi หลุด',5:'บอร์ดค้าง',6:'มาร์กผิด (ปุ่ม)',7:'มาร์กผิด (เว็บ)',8:'กันเด้ง R'};
+const gnmEv=g=>g===-1?'R':(g>=0&&g<=5?GN[g]:'—');
 const fmtV=v=>v>0?(v/1000).toFixed(2)+' V':'—';
 function renderSys(){
   const s=S.sys;
@@ -970,6 +978,26 @@ function renderSys(){
     let h='<thead><tr><th>ครั้ง</th><th>สาเหตุ</th><th>รันนาน</th><th>RAM ต่ำ</th><th>ลูปช้า</th></tr></thead><tbody>';
     D.boots.slice().reverse().forEach(b=>{ const p=b.p; h+='<tr><td>'+b.seq+'</td><td>'+rsT(b.rs)+'</td><td>'+fmtT(p.up)+'</td><td>'+(p.mh/1024).toFixed(0)+'K</td><td>'+p.lm+'ms</td></tr>'; });
     $('bootTbl').innerHTML=h+'</tbody>';
+  }
+  if(D&&D.sysLog){
+    $('sysEvCnt').textContent=(D.ns||D.sysLog.length)+' รายการ';
+    if(!D.sysLog.length){
+      $('sysEvTbl').innerHTML='<tbody><tr><td class="muted" style="text-align:center">ยังไม่มีเหตุการณ์</td></tr></tbody>';
+    } else {
+      let h='<thead><tr><th>บูต/เวลา</th><th>เหตุการณ์</th><th>เกียร์</th><th>รายละเอียด</th></tr></thead><tbody>';
+      D.sysLog.slice().reverse().forEach(e=>{
+        const m=Math.floor(e.t/60), sc=String(e.t%60).padStart(2,'0');
+        let det='';
+        if(e.ty===4) det='reason '+e.c;
+        else if(e.ty===5) det=e.c+' ms';
+        else if(e.ty===6||e.ty===7) det='H:'+e.h.join('/')+' d:'+e.c+(e.a!==100?' รอง:'+gnmEv(e.a):'');
+        else if(e.ty===8) det='H:'+e.h.join('/')+' d:'+e.c;
+        else det=e.w?'WiFi ON':'WiFi OFF';
+        const hi=(e.ty===6||e.ty===7||e.ty===4||e.ty===5)?' style="color:var(--red)"':(e.ty===8?' style="color:var(--amber)"':'');
+        h+='<tr><td>#'+e.s+' '+m+':'+sc+'</td><td'+hi+'>'+(EVTY[e.ty]||e.ty)+'</td><td>'+gnmEv(e.g)+'</td><td>'+det+'</td></tr>';
+      });
+      $('sysEvTbl').innerHTML=h+'</tbody>';
+    }
   }
 }
 
@@ -1052,6 +1080,15 @@ function bind(){
       if(wakeLock===null && $('lvWake').getAttribute('aria-pressed')==='true') setWake(true);
     }
   });
+  const doMark=async()=>{
+    try{
+      const r=await post('/api/mark',{});
+      if(r&&r.ok){ toast('มาร์กจุดนี้ลง Log แล้ว!'); beep(660,120); lastDiag=0; }
+      else toast('มาร์กไม่สำเร็จ');
+    }catch(e){ toast('ติดต่อบอร์ดไม่ได้'); }
+  };
+  $('lvMark').addEventListener('click',doMark);
+  $('btnMark').addEventListener('click',doMark);
   $('lvFull').addEventListener('click',()=>setCockpit(true));
   $('lvExit').addEventListener('click',()=>setCockpit(false));
   $('lvWake').addEventListener('click',()=>setWake(!wakeLock));

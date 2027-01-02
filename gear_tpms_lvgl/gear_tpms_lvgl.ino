@@ -31,12 +31,13 @@
 #define WIFI_IDLE_MS     (15UL * 60UL * 1000UL)
 #define WIFI_MIN_HEAP    55000
 #define BOOT_STEP_MS     240
-#define FW_VERSION       "v2.0.5-ota"
+#define FW_VERSION       "v2.0.6-ota"
 #define WDT_TIMEOUT_MS   10000
 #define VSENSE_PIN       -1         // ADC1: 36 หรือ 39 (-1 = ไม่ใช้)
 #define VSENSE_RATIO     2.0f
 #define LOG_BOOTS        12
 #define LOG_EVENTS       96
+#define LOG_SYSEVS       64
 #define DIAG_SAVE_MS     (5UL * 60UL * 1000UL)   // บันทึกลง NVS ทุก 5 นาที (ลดการสึกหรอของ Flash)
 #define MAX_RUNS         10
 #define CAP_DEFAULT_S    10
@@ -185,6 +186,26 @@ struct Hb {
 struct BootRec { uint16_t seq; uint8_t reason; uint8_t pad; Hb prev; };
 struct GearEv { uint16_t seq; uint16_t d1; uint32_t t; int8_t from, to; int16_t h[3]; };
 struct GearStat { uint32_t n; float mean[3]; float m2[3]; int16_t mn[3], mx[3]; };
+enum SysEvType {
+  SE_WIFI_ON = 1,
+  SE_WIFI_OFF = 2,
+  SE_STA_CONN = 3,
+  SE_STA_DISC = 4,
+  SE_STALL = 5,
+  SE_MARK_BTN = 6,
+  SE_MARK_WEB = 7,
+  SE_REV_BLOCK = 8
+};
+struct SysEv {
+  uint16_t seq;
+  uint16_t code;
+  uint32_t t;
+  uint8_t  type;
+  int8_t   gear;
+  int8_t   alt;
+  uint8_t  wifi;
+  int16_t  h[3];
+};
 
 /* RTC RAM สำหรับเก็บ Hb ล่าสุดข้ามการรีสตาร์ตจาก WDT/Panic โดยไม่เปลือง Flash */
 #define RTC_HB_MAGIC 0x47545032UL
@@ -259,6 +280,8 @@ uint32_t statusBgColor(int s) {
 extern bool wifiOn;
 bool wifiStart();
 void wifiStop();
+void markWrongGear(bool fromWeb, int8_t actualGear = 100);
+uint32_t markToastUntil = 0;
 
 /* ========================================================= */
 /* ================= LVGL DISPLAY DRIVER + UI ============== */
@@ -571,6 +594,13 @@ void uiUnitLabel() {
 }
 
 void uiWifiBadge() {
+  if (markToastUntil && (int32_t)(millis() - markToastUntil) < 0) {
+    lv_label_set_text(wifiLbl, "MARKED!");
+    lv_obj_set_style_text_color(wifiLbl, lv_color_hex(COL_YELLOW), 0);
+    lv_obj_remove_flag(wifiLbl, LV_OBJ_FLAG_HIDDEN);
+    return;
+  }
+  lv_obj_set_style_text_color(wifiLbl, lv_color_hex(COL_DESIGN_CYAN), 0);
   if (wifiOn) {
     char b[28];
     snprintf(b, sizeof(b), "WiFi %s", WIFI_IP);
@@ -1244,6 +1274,7 @@ void onButton(int b) {
   }
   if (b == B_MENU) menuOpenNow();
   else if (b == B_NEXT) setUnit(!useBar);
+  else if (b == B_OK) markWrongGear(false, 100);
 }
 
 /* ========================================================= */
@@ -1425,11 +1456,15 @@ BootRec boots[LOG_BOOTS];
 uint8_t nBoots = 0;
 GearEv evs[LOG_EVENTS];
 uint8_t evHead = 0, evCnt = 0;
+SysEv sysEvs[LOG_SYSEVS];
+uint8_t seHead = 0, seCnt = 0;
+portMUX_TYPE diagMux = portMUX_INITIALIZER_UNLOCKED;
 GearStat gst[2][7];
 Hb hb;
 uint8_t bootReason = 0;
 uint32_t epochOff = 0;
 bool dirtyBoots = false, dirtyEv = false, dirtyGs = false;
+volatile bool dirtySe = false;
 uint32_t diagLastSave = 0, diagLastLoop = 0, diagLastSample = 0;
 
 static const char* rstName(uint8_t r) {
@@ -1461,9 +1496,38 @@ static void diagLive() {
   rtcHbMagic = RTC_HB_MAGIC;
 }
 
+void diagSysEv(uint8_t type, int8_t alt = 100, uint16_t code = 0) {
+  portENTER_CRITICAL(&diagMux);
+  SysEv& e = sysEvs[seHead];
+  e.seq = hb.seq;
+  e.t = millis() / 1000UL;
+  e.type = type;
+  e.gear = (currentGear == 999) ? 100 : (int8_t)currentGear;
+  e.alt = alt;
+  e.wifi = wifiOn ? 1 : 0;
+  e.code = code;
+  for (int k = 0; k < NH; k++) e.h[k] = (int16_t)hraw[k];
+  seHead = (seHead + 1) % LOG_SYSEVS;
+  if (seCnt < LOG_SYSEVS) seCnt++;
+  dirtySe = true;
+  portEXIT_CRITICAL(&diagMux);
+}
+
 void diagSave(bool forceHb = false) {
   diagLive();
-  if (!forceHb && !dirtyBoots && !dirtyEv && !dirtyGs) return;
+  bool seDirty;
+  static SysEv seSnap[LOG_SYSEVS];
+  uint8_t shSnap = 0, scSnap = 0;
+  portENTER_CRITICAL(&diagMux);
+  seDirty = dirtySe;
+  if (seDirty) {
+    dirtySe = false;
+    memcpy(seSnap, sysEvs, sizeof(sysEvs));
+    shSnap = seHead;
+    scSnap = seCnt;
+  }
+  portEXIT_CRITICAL(&diagMux);
+  if (!forceHb && !dirtyBoots && !dirtyEv && !dirtyGs && !seDirty) return;
   prefsDiag.begin("diag", false);
   prefsDiag.putBytes("hb", &hb, sizeof(hb));
   if (dirtyBoots) {
@@ -1477,11 +1541,31 @@ void diagSave(bool forceHb = false) {
     prefsDiag.putUChar("eh", evHead);
     prefsDiag.putUChar("ec", evCnt);
   }
+  if (seDirty) {
+    prefsDiag.putBytes("se", seSnap, sizeof(seSnap));
+    prefsDiag.putUChar("sh", shSnap);
+    prefsDiag.putUChar("sc", scSnap);
+  }
   if (dirtyGs) {
     dirtyGs = false;
     prefsDiag.putBytes("gs", gst, sizeof(gst));
   }
   prefsDiag.end();
+}
+
+void markWrongGear(bool fromWeb, int8_t actualGear) {
+  Match m = matchGear();
+  int8_t alt = (actualGear != 100) ? actualGear : (m.valid ? (int8_t)m.gear2 : 100);
+  uint16_t d1 = (m.valid && m.d1 < 65535.0f) ? (uint16_t)m.d1 : 65535;
+  diagSysEv(fromWeb ? SE_MARK_WEB : SE_MARK_BTN, alt, d1);
+  diagSave(true);
+  markToastUntil = millis() + 1800UL;
+  uiWifiBadge();
+#if DEBUG_MODE == 1
+  Serial.printf(">> MARKED (%s): show=%s alt=%s H=%d/%d/%d d=%u\n",
+                fromWeb ? "WEB" : "BTN", gnm(currentGear == 999 ? 100 : currentGear),
+                gnm(alt), hraw[0], hraw[1], hraw[2], d1);
+#endif
 }
 
 void diagInit() {
@@ -1494,6 +1578,10 @@ void diagInit() {
   if (prefsDiag.getBytes("ev", evs, sizeof(evs)) == sizeof(evs)) {
     evHead = prefsDiag.getUChar("eh", 0);
     evCnt = prefsDiag.getUChar("ec", 0);
+  }
+  if (prefsDiag.getBytes("se", sysEvs, sizeof(sysEvs)) == sizeof(sysEvs)) {
+    seHead = prefsDiag.getUChar("sh", 0);
+    seCnt = prefsDiag.getUChar("sc", 0);
   }
   if (prefsDiag.getBytes("gs", gst, sizeof(gst)) != sizeof(gst)) memset(gst, 0, sizeof(gst));
   uint16_t seq = prefsDiag.getUShort("seq", 0) + 1;
@@ -1508,6 +1596,7 @@ void diagInit() {
 
   if (nBoots > LOG_BOOTS) nBoots = 0;
   if (evCnt > LOG_EVENTS || evHead >= LOG_EVENTS) { evCnt = 0; evHead = 0; }
+  if (seCnt > LOG_SYSEVS || seHead >= LOG_SYSEVS) { seCnt = 0; seHead = 0; }
 
   if (havePrev) {
     if (nBoots == LOG_BOOTS) { memmove(&boots[0], &boots[1], sizeof(BootRec) * (LOG_BOOTS - 1)); nBoots--; }
@@ -1548,7 +1637,14 @@ void diagLoop(const Match& m) {
   if (diagLastLoop) {
     uint32_t dt = now - diagLastLoop;
     if (dt > hb.loopMax) hb.loopMax = dt > 65535UL ? 65535 : (uint16_t)dt;
-    if (dt > 500 && hb.stalls < 65535) hb.stalls++;
+    if (dt > 500) {
+      if (hb.stalls < 65535) hb.stalls++;
+      static uint32_t lastStallLog = 0;
+      if (now - lastStallLog >= 2000) {
+        lastStallLog = now;
+        diagSysEv(SE_STALL, 100, dt > 65535UL ? 65535 : (uint16_t)dt);
+      }
+    }
   }
   diagLastLoop = now;
 
@@ -1617,9 +1713,40 @@ static void startDownload(const char* type, const char* name) {
 
 void hDiag() {
   wifiTouch();
-  String j; j.reserve(2400); j = "{"; jDiag(j);
-  char b[32]; snprintf(b, sizeof(b), ",\"ne\":%u}", evCnt); j += b;
+  static SysEv seSnap[LOG_SYSEVS];
+  uint8_t shSnap, scSnap;
+  portENTER_CRITICAL(&diagMux);
+  memcpy(seSnap, sysEvs, sizeof(sysEvs));
+  shSnap = seHead; scSnap = seCnt;
+  portEXIT_CRITICAL(&diagMux);
+
+  String j; j.reserve(4096); j = "{"; jDiag(j);
+  char b[160];
+  snprintf(b, sizeof(b), ",\"ne\":%u,\"ns\":%u,\"sysLog\":[", evCnt, scSnap);
+  j += b;
+  int take = scSnap > 20 ? 20 : scSnap;
+  int start = (shSnap + LOG_SYSEVS - take) % LOG_SYSEVS;
+  for (int n = 0; n < take; n++) {
+    const SysEv& e = seSnap[(start + n) % LOG_SYSEVS];
+    uint32_t e0 = sessEpoch(e.seq);
+    snprintf(b, sizeof(b), "%s{\"s\":%u,\"t\":%lu,\"e\":%lu,\"ty\":%u,\"g\":%d,\"a\":%d,\"w\":%u,\"c\":%u,\"h\":[%d,%d,%d]}",
+             n ? "," : "", e.seq, (unsigned long)e.t, (unsigned long)(e0 ? e0 + e.t : 0),
+             e.type, e.gear, e.alt, e.wifi, e.code, e.h[0], e.h[1], e.h[2]);
+    j += b;
+  }
+  j += "]}";
   sendJson(j);
+}
+
+void hMark() {
+  wifiTouch();
+  int8_t act = 100;
+  if (server.hasArg("g") && server.arg("g").length()) {
+    int g = server.arg("g").toInt();
+    if (g >= -1 && g <= 5) act = (int8_t)g;
+  }
+  markWrongGear(true, act);
+  sendJson("{\"ok\":true}");
 }
 
 void hExport() {
@@ -1635,6 +1762,22 @@ void hExport() {
     uint32_t e0 = sessEpoch(e.seq);
     snprintf(b, sizeof(b), "%s{\"s\":%u,\"t\":%lu,\"e\":%lu,\"f\":%d,\"g\":%d,\"h\":[%d,%d,%d],\"d\":%u}", n ? "," : "",
              e.seq, (unsigned long)e.t, (unsigned long)(e0 ? e0 + e.t : 0), e.from, e.to, e.h[0], e.h[1], e.h[2], e.d1);
+    j += b; if (j.length() > 1200) sendChunk(j);
+  }
+  j += "],\"sysLog\":[";
+  static SysEv seSnap[LOG_SYSEVS];
+  uint8_t shSnap, scSnap;
+  portENTER_CRITICAL(&diagMux);
+  memcpy(seSnap, sysEvs, sizeof(sysEvs));
+  shSnap = seHead; scSnap = seCnt;
+  portEXIT_CRITICAL(&diagMux);
+  int seStart = (shSnap + LOG_SYSEVS - scSnap) % LOG_SYSEVS;
+  for (int n = 0; n < scSnap; n++) {
+    const SysEv& e = seSnap[(seStart + n) % LOG_SYSEVS];
+    uint32_t e0 = sessEpoch(e.seq);
+    snprintf(b, sizeof(b), "%s{\"s\":%u,\"t\":%lu,\"e\":%lu,\"ty\":%u,\"g\":%d,\"a\":%d,\"w\":%u,\"c\":%u,\"h\":[%d,%d,%d]}",
+             n ? "," : "", e.seq, (unsigned long)e.t, (unsigned long)(e0 ? e0 + e.t : 0),
+             e.type, e.gear, e.alt, e.wifi, e.code, e.h[0], e.h[1], e.h[2]);
     j += b; if (j.length() > 1200) sendChunk(j);
   }
   j += "],\"stats\":[";
@@ -1728,6 +1871,11 @@ void hLogClear() {
   wifiTouch();
   nBoots = 0; evHead = 0; evCnt = 0;
   memset(boots, 0, sizeof(boots)); memset(evs, 0, sizeof(evs)); memset(gst, 0, sizeof(gst));
+  portENTER_CRITICAL(&diagMux);
+  seHead = 0; seCnt = 0;
+  memset(sysEvs, 0, sizeof(sysEvs));
+  dirtySe = true;
+  portEXIT_CRITICAL(&diagMux);
   hb.loopMax = 0; hb.stalls = 0; hb.vMin = 0; hb.vMax = 0;
   dirtyBoots = dirtyEv = dirtyGs = true;
   diagSave(true);
@@ -1748,7 +1896,18 @@ bool wifiStart() {
   if (ESP.getFreeHeap() < WIFI_MIN_HEAP) return false;
   if (!wifiEvReg) {
     wifiEvReg = true;
-    WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t) { wifiDrops++; }, ARDUINO_EVENT_WIFI_AP_STADISCONNECTED);
+    WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t) {
+      diagSysEv(SE_STA_CONN, 100, 0);
+    }, ARDUINO_EVENT_WIFI_AP_STACONNECTED);
+    WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t info) {
+      wifiDrops++;
+#if ESP_IDF_VERSION_MAJOR >= 5
+      uint16_t reason = info.wifi_ap_stadisconnected.reason;
+#else
+      uint16_t reason = info.wifi_ap_stadisconnected.aid;
+#endif
+      diagSysEv(SE_STA_DISC, 100, reason);
+    }, ARDUINO_EVENT_WIFI_AP_STADISCONNECTED);
   }
   WiFi.mode(WIFI_AP);
   WiFi.setSleep(false);                  // ปิด modem sleep กัน WiFi หลุดตอนใช้ร่วมกับ BLE
@@ -1765,6 +1924,7 @@ bool wifiStart() {
   wifiOn = true;
   wifiStopReq = false;
   wifiTouch();
+  diagSysEv(SE_WIFI_ON, 100, 0);
   uiWifiBadge();
 #if DEBUG_MODE == 1
   Serial.printf(">> WiFi เปิด: %s / %s  http://%s (http://geartpms.local)\n", WIFI_SSID, WIFI_PASS, WIFI_IP);
@@ -1780,6 +1940,7 @@ void wifiStop() {
   WiFi.mode(WIFI_OFF);
   wifiOn = false;
   wifiStopReq = false;
+  diagSysEv(SE_WIFI_OFF, 100, 0);
   uiWifiBadge();
   if (menuOpen) menuRefresh();
 #if DEBUG_MODE == 1
@@ -2045,6 +2206,7 @@ void wifiRoutes() {
   server.on("/api/pair", HTTP_POST, hPair);
   server.on("/api/wifi", HTTP_POST, hWifi);
   server.on("/api/diag", HTTP_GET, hDiag);
+  server.on("/api/mark", HTTP_POST, hMark);
   server.on("/api/export.json", HTTP_GET, hExport);
   server.on("/api/events.csv", HTTP_GET, hEventsCsv);
   server.on("/api/stats.csv", HTTP_GET, hStatsCsv);
@@ -2285,7 +2447,14 @@ void loop() {
     if (currentGear != pathGear) { pathGear = currentGear; passedN = false; }
     if ((m.valid && m.gear == 0 && m.d1 <= PATH_N_DIST) || rawDistToN() <= PATH_N_DIST) passedN = true;
     // กฎความปลอดภัยเกียร์ถอย: ห้ามกระโดดจากเกียร์เดินหน้า (1-5) เข้า R ตรงๆ โดยไม่ผ่าน N (กัน 5->4 หรือ 3->4 เพี้ยนเป็น R)
-    if (currentGear >= 1 && currentGear <= 5 && cand == -1 && !passedN) cand = currentGear;
+    if (currentGear >= 1 && currentGear <= 5 && cand == -1 && !passedN) {
+      static uint32_t lastRevBlkLog = 0;
+      if (millis() - lastRevBlkLog >= 3000) {
+        lastRevBlkLog = millis();
+        diagSysEv(SE_REV_BLOCK, -1, (m.valid && m.d1 < 65535.0f) ? (uint16_t)m.d1 : 65535);
+      }
+      cand = currentGear;
+    }
     if (currentGear != 999 && currentGear != 0 && cand != 0 && cand != currentGear &&
         gearColumn(currentGear) != gearColumn(cand) && !passedN &&
         millis() - rawSince < PATH_TIMEOUT_MS) cand = currentGear;
@@ -2310,6 +2479,10 @@ void loop() {
   }
 
   diagLoop(m);
+  if (markToastUntil && (int32_t)(millis() - markToastUntil) >= 0) {
+    markToastUntil = 0;
+    uiWifiBadge();
+  }
   updateBrightness();
   updateHallValues();
 
