@@ -31,7 +31,7 @@
 #define WIFI_IDLE_MS     (15UL * 60UL * 1000UL)
 #define WIFI_MIN_HEAP    55000
 #define BOOT_STEP_MS     240
-#define FW_VERSION       "v2.0.2-ota"
+#define FW_VERSION       "v2.0.3-ota"
 #define WDT_TIMEOUT_MS   10000
 #define VSENSE_PIN       -1         // ADC1: 36 หรือ 39 (-1 = ไม่ใช้)
 #define VSENSE_RATIO     2.0f
@@ -759,10 +759,18 @@ const char* gearName(int g) {
   return "?";
 }
 
+// Trimmed Mean: อ่าน 16 ตัวอย่าง เรียงแล้วตัดค่าสูงสุด 2 + ต่ำสุด 2 ทิ้ง เฉลี่ย 12 ค่ากลาง (กัน spike สัญญาณกวนในรถ)
 int readAvg(int i) {
+  int a[AVG_SAMPLES];
+  for (int k = 0; k < AVG_SAMPLES; k++) a[k] = analogRead(hallPin[i]);
+  for (int m = 1; m < AVG_SAMPLES; m++) {
+    int v = a[m], j = m - 1;
+    while (j >= 0 && a[j] > v) { a[j + 1] = a[j]; j--; }
+    a[j + 1] = v;
+  }
   long s = 0;
-  for (int k = 0; k < AVG_SAMPLES; k++) s += analogRead(hallPin[i]);
-  return (int)(s / AVG_SAMPLES);
+  for (int k = 2; k < AVG_SAMPLES - 2; k++) s += a[k];
+  return (int)(s / (AVG_SAMPLES - 4));
 }
 
 void readHall() {
@@ -1040,10 +1048,12 @@ void bootSweep() {
 /* ========================================================= */
 
 void loadSettings() {
-  prefsTpms.begin("tpms", false);
 #if RESET_SETTINGS
+  prefsTpms.begin("tpms", false);
   prefsTpms.clear();
+  prefsTpms.end();
 #endif
+  prefsTpms.begin("tpms", true);
   LOW_KPA = prefsTpms.getFloat("lo", DEF_LOW);
   WARN_KPA = prefsTpms.getFloat("wa", DEF_WARN);
   HIGH_KPA = prefsTpms.getFloat("hi", DEF_HIGH);
@@ -1056,12 +1066,15 @@ void loadSettings() {
     strncpy(tires[i].mac, s.c_str(), sizeof(tires[i].mac) - 1);
     tires[i].mac[sizeof(tires[i].mac) - 1] = 0;
   }
+  prefsTpms.end();
 }
 
 void saveThresholds() {
+  prefsTpms.begin("tpms", false);
   prefsTpms.putFloat("lo", LOW_KPA);
   prefsTpms.putFloat("wa", WARN_KPA);
   prefsTpms.putFloat("hi", HIGH_KPA);
+  prefsTpms.end();
 }
 
 void savePairs() {
@@ -1069,11 +1082,13 @@ void savePairs() {
   portENTER_CRITICAL(&tpmsMux);
   for (int i = 0; i < 4; i++) memcpy(macs[i], tires[i].mac, 18);
   portEXIT_CRITICAL(&tpmsMux);
+  prefsTpms.begin("tpms", false);
   for (int i = 0; i < 4; i++) {
     char k[4];
     snprintf(k, sizeof(k), "m%d", i);
     prefsTpms.putString(k, macs[i]);
   }
+  prefsTpms.end();
 }
 
 /* ================= ปุ่ม MENU / NEXT / OK ================= */
@@ -1122,7 +1137,9 @@ void cancelPairing() {
 
 void setUnit(bool bar) {
   useBar = bar;
+  prefsTpms.begin("tpms", false);
   prefsTpms.putBool("bar", useBar);
+  prefsTpms.end();
   uiUnitLabel();
   portENTER_CRITICAL(&tpmsMux);
   for (int i = 0; i < 4; i++) tires[i].dirty = true;
@@ -1147,7 +1164,9 @@ void menuOpenNow() {
 }
 
 void setModeAndRestart(bool demo) {
+  prefsTpms.begin("tpms", false);
   prefsTpms.putBool("demo", demo);
+  prefsTpms.end();
 #if DEBUG_MODE == 1
   Serial.println(demo ? ">> โหมด DEMO กำลังรีสตาร์ท..." : ">> โหมด REAL กำลังรีสตาร์ท...");
 #endif
@@ -1312,7 +1331,7 @@ void runTpmsCommand(char* cmd) {
   if (n < 1) return;
   float v = (n == 2) ? (float)atof(arg) : 0.0f;
   if (!strcmp(name, "show")) printSettings();
-  else if (!strcmp(name, "reset")) { prefsTpms.clear(); delay(200); ESP.restart(); }
+  else if (!strcmp(name, "reset")) { prefsTpms.begin("tpms", false); prefsTpms.clear(); prefsTpms.end(); delay(200); ESP.restart(); }
   else if (!strcmp(name, "pair")) { Serial.println(startPairing() ? ">> เริ่มจับคู่" : ">> โหมด DEMO จับคู่ไม่ได้"); }
   else if (!strcmp(name, "wifi")) {
     if (n == 2 && !strcasecmp(arg, "on")) { if (!wifiStart()) Serial.println(">> เปิด WiFi ไม่ได้"); }
@@ -1575,7 +1594,7 @@ static void jDiag(String& j) {
   }
   j += "]";
 }
-static void sendChunk(String& s) { if (s.length()) { server.sendContent(s); s = ""; } }
+static void sendChunk(String& s) { if (s.length()) { esp_task_wdt_reset(); server.sendContent(s); s = ""; } }
 static void startDownload(const char* type, const char* name) {
   server.setContentLength(CONTENT_LENGTH_UNKNOWN);
   char b[64]; snprintf(b, sizeof(b), "attachment; filename=\"%s\"", name);
@@ -1754,27 +1773,36 @@ void wifiStop() {
 
 static void sendJson(const String& j) {
   server.sendHeader("Cache-Control", "no-store");
+  server.sendHeader("Connection", "close");
   server.send(200, "application/json", j);
 }
 static void jNum(String& j, float v, int dec) {
   if (isnan(v)) { j += "null"; return; }
   char b[20]; snprintf(b, sizeof(b), "%.*f", dec, v); j += b;
 }
+static void safeNum(char* b, size_t sz, int& p, float v, int dec) {
+  if (isnan(v)) safeAppend(b, sz, p, "null");
+  else          safeAppend(b, sz, p, "%.*f", dec, v);
+}
 
 void hRoot() {
   wifiTouch();
   server.sendHeader("Cache-Control", "no-cache");
+  server.sendHeader("Connection", "close");
   server.send_P(200, "text/html; charset=utf-8", WEB_UI, sizeof(WEB_UI) - 1);
 }
 void hManifest() {
   server.sendHeader("Cache-Control", "public, max-age=86400");
+  server.sendHeader("Connection", "close");
   server.send_P(200, "application/manifest+json", WEB_MANIFEST, sizeof(WEB_MANIFEST) - 1);
 }
 void hIcon() {
   server.sendHeader("Cache-Control", "public, max-age=86400");
+  server.sendHeader("Connection", "close");
   server.send_P(200, "image/svg+xml", WEB_ICON, sizeof(WEB_ICON) - 1);
 }
 
+// ใช้ static buffer แทน String dynamic allocation ลด Heap Fragmentation 100% เมื่อเปิดหน้าปัด Live นานๆ
 void hState() {
   Tire snap[4];
   int ps;
@@ -1784,43 +1812,40 @@ void hState() {
   portEXIT_CRITICAL(&tpmsMux);
   if (ps >= 4) ps = -1;
 
-  String j; j.reserve(1800);
-  char b[360];
-  j += "{\"h\":[";
-  for (int i = 0; i < NH; i++) { snprintf(b, sizeof(b), "%s%d", i ? "," : "", (int)(hf[i] + 0.5f)); j += b; }
-  j += "],\"g\":";
-  if (currentGear == 999) j += "null"; else { snprintf(b, sizeof(b), "%d", currentGear); j += b; }
-  snprintf(b, sizeof(b), ",\"m\":%u,\"lrn\":%s,\"v\":[", (unsigned)learnedMask, learnEnabled ? "true" : "false");
-  j += b;
-  for (int g = 0; g < 7; g++) { snprintf(b, sizeof(b), "%s[%d,%d,%d]", g ? "," : "", vecs[g][0], vecs[g][1], vecs[g][2]); j += b; }
-  snprintf(b, sizeof(b), "],\"rc\":[%d,%d,%d,%d,%d,%d,%d],\"ln\":{\"on\":%d,\"i\":%d,\"t\":%lu,\"d\":%lu,\"n\":%lu,\"seq\":%u,\"ok\":%d,\"li\":%d,\"lo\":[%d,%d,%d],\"hi\":[%d,%d,%d]}",
-           runCnt[0], runCnt[1], runCnt[2], runCnt[3], runCnt[4], runCnt[5], runCnt[6],
-           cap.on ? 1 : 0, cap.idx, cap.on ? (unsigned long)(millis() - cap.t0) : 0UL, (unsigned long)cap.dur, (unsigned long)cap.n,
-           (unsigned)cap.seq, cap.lastOk ? 1 : 0, cap.lastIdx,
-           cap.on && cap.n ? cap.mn[0] : 0, cap.on && cap.n ? cap.mn[1] : 0, cap.on && cap.n ? cap.mn[2] : 0,
-           cap.on && cap.n ? cap.mx[0] : 0, cap.on && cap.n ? cap.mx[1] : 0, cap.on && cap.n ? cap.mx[2] : 0);
-  j += b;
-  snprintf(b, sizeof(b), ",\"tp\":{\"demo\":%s,\"bar\":%s,\"lo\":", demoMode ? "true" : "false", useBar ? "true" : "false");
-  j += b;
-  jNum(j, LOW_KPA, 1); j += ",\"wa\":"; jNum(j, WARN_KPA, 1); j += ",\"hi\":"; jNum(j, HIGH_KPA, 1);
-  snprintf(b, sizeof(b), ",\"pair\":%d,\"tires\":[", ps);
-  j += b;
+  static char j[2048];
+  int p = 0;
+  safeAppend(j, sizeof(j), p, "{\"h\":[%d,%d,%d],\"g\":", (int)(hf[0] + 0.5f), (int)(hf[1] + 0.5f), (int)(hf[2] + 0.5f));
+  if (currentGear == 999) safeAppend(j, sizeof(j), p, "null");
+  else                    safeAppend(j, sizeof(j), p, "%d", currentGear);
+  safeAppend(j, sizeof(j), p, ",\"m\":%u,\"lrn\":%s,\"v\":[", (unsigned)learnedMask, learnEnabled ? "true" : "false");
+  for (int g = 0; g < 7; g++) safeAppend(j, sizeof(j), p, "%s[%d,%d,%d]", g ? "," : "", vecs[g][0], vecs[g][1], vecs[g][2]);
+  safeAppend(j, sizeof(j), p, "],\"rc\":[%d,%d,%d,%d,%d,%d,%d],\"ln\":{\"on\":%d,\"i\":%d,\"t\":%lu,\"d\":%lu,\"n\":%lu,\"seq\":%u,\"ok\":%d,\"li\":%d,\"lo\":[%d,%d,%d],\"hi\":[%d,%d,%d]}",
+             runCnt[0], runCnt[1], runCnt[2], runCnt[3], runCnt[4], runCnt[5], runCnt[6],
+             cap.on ? 1 : 0, cap.idx, cap.on ? (unsigned long)(millis() - cap.t0) : 0UL, (unsigned long)cap.dur, (unsigned long)cap.n,
+             (unsigned)cap.seq, cap.lastOk ? 1 : 0, cap.lastIdx,
+             cap.on && cap.n ? cap.mn[0] : 0, cap.on && cap.n ? cap.mn[1] : 0, cap.on && cap.n ? cap.mn[2] : 0,
+             cap.on && cap.n ? cap.mx[0] : 0, cap.on && cap.n ? cap.mx[1] : 0, cap.on && cap.n ? cap.mx[2] : 0);
+  safeAppend(j, sizeof(j), p, ",\"tp\":{\"demo\":%s,\"bar\":%s,\"lo\":", demoMode ? "true" : "false", useBar ? "true" : "false");
+  safeNum(j, sizeof(j), p, LOW_KPA, 1); safeAppend(j, sizeof(j), p, ",\"wa\":");
+  safeNum(j, sizeof(j), p, WARN_KPA, 1); safeAppend(j, sizeof(j), p, ",\"hi\":");
+  safeNum(j, sizeof(j), p, HIGH_KPA, 1); safeAppend(j, sizeof(j), p, ",\"pair\":%d,\"tires\":[", ps);
   for (int i = 0; i < 4; i++) {
     const Tire& t = snap[i];
-    if (i) j += ",";
-    j += "{\"k\":"; jNum(j, t.kpa, 1); j += ",\"c\":"; jNum(j, t.tempC, 1);
-    snprintf(b, sizeof(b), ",\"b\":%d,\"s\":%d,\"m\":\"%s\",\"a\":%lu}", t.batt, tireStatus(t), t.mac,
-             t.last ? (unsigned long)((millis() - t.last) / 1000) : 0UL);
-    j += b;
+    safeAppend(j, sizeof(j), p, "%s{\"k\":", i ? "," : "");
+    safeNum(j, sizeof(j), p, t.kpa, 1); safeAppend(j, sizeof(j), p, ",\"c\":");
+    safeNum(j, sizeof(j), p, t.tempC, 1);
+    safeAppend(j, sizeof(j), p, ",\"b\":%d,\"s\":%d,\"m\":\"%s\",\"a\":%lu}", t.batt, tireStatus(t), t.mac,
+               t.last ? (unsigned long)((millis() - t.last) / 1000) : 0UL);
   }
   long remain = (long)(WIFI_IDLE_MS - (millis() - wifiLastAct)) / 1000;
   if (remain < 0) remain = 0;
-  snprintf(b, sizeof(b), "]},\"sys\":{\"ssid\":\"%s\",\"ip\":\"%s\",\"cl\":%d,\"off\":%ld,\"heap\":%u,\"up\":%lu,\"ver\":\"%s\","
-                      "\"rs\":\"%s\",\"bs\":%u,\"lm\":%u,\"st\":%u,\"mh\":%u,\"vv\":[%u,%u,%u]}}",
-           WIFI_SSID, WIFI_IP, WiFi.softAPgetStationNum(), remain, (unsigned)ESP.getFreeHeap(), millis() / 1000UL, FW_VERSION,
-           rstName(bootReason), hb.seq, hb.loopMax, hb.stalls, (unsigned)ESP.getMinFreeHeap(), hb.vLast, hb.vMin, hb.vMax);
-  j += b;
-  sendJson(j);
+  safeAppend(j, sizeof(j), p, "]},\"sys\":{\"ssid\":\"%s\",\"ip\":\"%s\",\"cl\":%d,\"off\":%ld,\"heap\":%u,\"up\":%lu,\"ver\":\"%s\","
+                              "\"rs\":\"%s\",\"bs\":%u,\"lm\":%u,\"st\":%u,\"mh\":%u,\"vv\":[%u,%u,%u]}}",
+             WIFI_SSID, WIFI_IP, WiFi.softAPgetStationNum(), remain, (unsigned)ESP.getFreeHeap(), millis() / 1000UL, FW_VERSION,
+             rstName(bootReason), hb.seq, hb.loopMax, hb.stalls, (unsigned)ESP.getMinFreeHeap(), hb.vLast, hb.vMin, hb.vMax);
+  server.sendHeader("Cache-Control", "no-store");
+  server.sendHeader("Connection", "close");
+  server.send(200, "application/json", j);
 }
 
 void hLearn() {
@@ -1964,6 +1989,7 @@ void hOtaUpload() {
   esp_task_wdt_reset();
   if (up.status == UPLOAD_FILE_START) {
     otaBusy = true;
+    if (!demoMode) NimBLEDevice::getScan()->stop();
     diagSave(true);
     if (!Update.begin(UPDATE_SIZE_UNKNOWN)) {
 #if DEBUG_MODE == 1
@@ -2113,7 +2139,7 @@ void bleStart() {
   scan->setMaxResults(0);         // ไม่เก็บ list ใน RAM (ใช้ callback อย่างเดียว ประหยัด RAM)
   scan->setInterval(100);
   scan->setWindow(80);
-  xTaskCreate(scanTask, "scan", 4096, nullptr, 1, nullptr);
+  xTaskCreatePinnedToCore(scanTask, "scan", 4096, nullptr, 1, nullptr, 0);  // แยก BLE ไว้ Core 0 ไม่แย่ง Core 1 กับ LVGL/loop
 }
 
 /* ========================================================= */
